@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
+import '../components/ui/location_sharing_status.dart';
 import '../theme/app_theme.dart';
 import '../services/api_client.dart';
 import '../components/ui/mad_card.dart';
@@ -617,6 +618,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            const LocationSharingStatus(),
             _buildHeader(context, auth, project, isDark, responsive),
             SizedBox(
               height: responsive.value(mobile: 16, tablet: 20, desktop: 24),

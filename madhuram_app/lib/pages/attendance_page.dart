@@ -28,6 +28,8 @@ import '../utils/app_navigation.dart';
 import '../services/auth_refresh_service.dart';
 import '../services/auth_storage.dart';
 import '../services/file_service.dart';
+import '../services/location_tracking_service.dart';
+import '../components/ui/location_sharing_status.dart';
 import '../theme/app_theme.dart';
 import '../providers/legacy_session_providers.dart';
 import '../utils/responsive.dart';
@@ -764,6 +766,32 @@ class _AttendancePageState extends ConsumerState<AttendancePage>
     setState(() => _siteImage = file);
   }
 
+  /// One-line explanation shown before the OS location prompt (store rule).
+  Future<bool> _explainLocationPermission() async {
+    if (!mounted) return false;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Allow location'),
+        content: const Text(
+          'Madhuram uses your location to mark attendance and shares it with '
+          'your project admins while you are checked in.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Not now'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Continue'),
+          ),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
   Future<void> _captureLocation() async {
     if (_locating) return;
     _syncUserContext(force: true);
@@ -783,6 +811,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage>
 
       var permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
+        if (!await _explainLocationPermission()) return;
         permission = await Geolocator.requestPermission();
       }
       if (permission == LocationPermission.denied ||
@@ -1481,6 +1510,12 @@ class _AttendancePageState extends ConsumerState<AttendancePage>
       debugPrint('[Attendance] Check-in createAttendance response: $createResult');
       if (createResult['success'] == true) {
         final createdId = _resolveAttendanceId(createResult['data']);
+        // Start live location sharing (backend opened the session at check-in).
+        unawaited(
+          LocationTrackingService.instance.syncWithServer(
+            fallbackAttendanceId: int.tryParse(createdId ?? ''),
+          ),
+        );
         if (createdId != null && createdId.trim().isNotEmpty) {
           await _cacheLastAttendanceId(
             createdId,
@@ -1597,6 +1632,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage>
 
       var permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
+        if (!await _explainLocationPermission()) return;
         permission = await Geolocator.requestPermission();
       }
       if (permission == LocationPermission.denied ||
@@ -1908,12 +1944,16 @@ class _AttendancePageState extends ConsumerState<AttendancePage>
       );
 
       debugPrint('[Attendance] Checkout request payload: $payload');
+      // Send queued location points while the session is still open.
+      await LocationTrackingService.instance.flush(ignoreBackoff: true);
       final createResult = await ApiClient.checkoutAttendance(
         attendanceId,
         payload,
       );
       debugPrint('[Attendance] Checkout response: $createResult');
       if (createResult['success'] == true) {
+        // Backend ends the location session; stop the tracker here.
+        await LocationTrackingService.instance.stop(clearQueue: true);
         await _cacheLastAttendanceId(
           attendanceId,
           userId: userIdValue,
@@ -2383,6 +2423,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              const LocationSharingStatus(),
               Container(
                 width: double.infinity,
                 padding: EdgeInsets.all(isMobile ? 16 : 24),

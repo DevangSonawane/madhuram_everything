@@ -16,6 +16,7 @@ import 'services/attendance_reminder_service.dart';
 import 'services/notification_service.dart';
 import 'services/push_notification_service.dart';
 import 'services/auth_refresh_service.dart';
+import 'services/location_tracking_service.dart';
 import 'services/access_control_store.dart';
 import 'providers/legacy_session_providers.dart';
 import 'store/app_state.dart';
@@ -464,6 +465,9 @@ Future<void> _bootstrapAfterRun() async {
   debugPrint('[Main] Push notification service initialized');
   await AttendanceReminderService.instance.initialize(appProviderContainer);
   debugPrint('[Main] Attendance reminder service initialized');
+  // Resumes live location sharing if the user is still checked in.
+  await LocationTrackingService.instance.initialize(appProviderContainer);
+  debugPrint('[Main] Location tracking service initialized');
 }
 
 /// Restore authentication state from storage.

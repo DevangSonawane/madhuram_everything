@@ -5,6 +5,7 @@ import '../../theme/app_theme.dart';
 import '../../services/auth_storage.dart';
 import '../../services/notification_service.dart';
 import '../../services/push_notification_service.dart';
+import '../../services/location_tracking_service.dart';
 import '../../providers/legacy_session_providers.dart';
 import '../../utils/app_navigation.dart';
 import '../../utils/riverpod_context.dart';
@@ -374,6 +375,7 @@ class AppHeader extends StatelessWidget {
           onSelected: (value) async {
             if (value == 'logout') {
               await PushNotificationService.instance.handleLogout();
+              await LocationTrackingService.instance.handleLogout();
               await AuthStorage.clear();
               if (!context.mounted) return;
               context.riverpodContainer.read(authSessionProvider.notifier).clear();

@@ -2096,6 +2096,62 @@ class ApiClient {
     return _handleResponse(res);
   }
 
+  // ============================================================================
+  // Live location tracking
+  // ============================================================================
+
+  /// GET /api/location/session — whether the current user should be tracked.
+  static Future<Map<String, dynamic>> getLocationSession() async {
+    final token = await _getToken();
+    final uri = Uri.parse('$baseUrl/api/location/session');
+    final res = await _get(uri, headers: _authHeaders(token));
+    return _handleResponse(res);
+  }
+
+  /// POST /api/location/track — returns `{status, body}` so the caller can
+  /// react to every status code (200 / 400 / 401 / 409 / 5xx) separately.
+  static Future<Map<String, dynamic>> trackLocation({
+    int? attendanceId,
+    required List<Map<String, dynamic>> points,
+  }) async {
+    final token = await _getToken();
+    final uri = Uri.parse('$baseUrl/api/location/track');
+    final res = await _post(
+      uri,
+      headers: _authHeaders(token),
+      body: jsonEncode({
+        'attendance_id': ?attendanceId,
+        'points': points,
+      }),
+    );
+    dynamic body;
+    try {
+      body = jsonDecode(res.body);
+    } catch (_) {
+      body = res.body;
+    }
+    return {'status': res.statusCode, 'body': body};
+  }
+
+  /// POST /api/location/status — started / paused / permission_denied /
+  /// gps_off / stopped.
+  static Future<Map<String, dynamic>> postLocationStatus(
+    String status, {
+    int? attendanceId,
+  }) async {
+    final token = await _getToken();
+    final uri = Uri.parse('$baseUrl/api/location/status');
+    final res = await _post(
+      uri,
+      headers: _authHeaders(token),
+      body: jsonEncode({
+        'status': status,
+        'attendance_id': ?attendanceId,
+      }),
+    );
+    return _handleResponse(res);
+  }
+
   // Quotations
   static Future<Map<String, dynamic>> getQuotations({
     String? status,
