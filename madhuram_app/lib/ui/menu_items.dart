@@ -27,180 +27,73 @@ class MenuCategory {
   const MenuCategory({required this.name, required this.items});
 }
 
-// Category constants matching React
+// Category constants matching the React web app's sidebar
 const _main = 'Main';
 const _projectManagement = 'Project Management';
 const _procurement = 'Procurement';
 const _deliveryInspection = 'Delivery & Inspection';
 const _billing = 'Billing';
-const _inventory = 'Inventory';
-const _documents = 'Documents';
-const _analytics = 'Analytics';
+const _vendorManagement = 'Vendor Management';
+const _global = 'Global';
+const _settings = 'Settings';
 
-/// Menu items matching React's menuItems.js exactly with same icons
+/// Sidebar items, in the same order and sections as the web app's Sidebar.jsx.
+/// Attendance keeps the mobile app's own screens.
 const menuItems = <MenuItem>[
   // Main
-  MenuItem(
-    title: 'Dashboard',
-    route: '/dashboard',
-    category: _main,
-    icon: LucideIcons.layoutDashboard,
-  ),
-  MenuItem(
-    title: 'Attendance',
-    route: '/attendance',
-    category: _main,
-    icon: LucideIcons.userCheck,
-  ),
+  MenuItem(title: 'Dashboard', route: '/dashboard', category: _main, icon: LucideIcons.layoutGrid),
+  MenuItem(title: 'Attendance', route: '/attendance', category: _main, icon: LucideIcons.clipboardCheck),
+  MenuItem(title: 'Attendance Register', route: '/attendance/register', category: _main, icon: LucideIcons.users),
 
   // Project Management
-  MenuItem(
-    title: 'Projects',
-    route: '/projects',
-    category: _projectManagement,
-    icon: LucideIcons.briefcase,
-  ),
-  MenuItem(
-    title: 'BOQ Management',
-    route: '/boq',
-    category: _projectManagement,
-    icon: LucideIcons.clipboardList,
-    hidden: false,
-  ),
-  // MenuItem(
-  //   title: 'MAS',
-  //   route: '/mas',
-  //   category: _projectManagement,
-  //   icon: Icons.check_box_outlined,
-  // ),
+  MenuItem(title: 'Projects', route: '/projects', category: _projectManagement, icon: LucideIcons.briefcase),
+  MenuItem(title: 'Notifications', route: '/notifications', category: _projectManagement, icon: LucideIcons.bell),
+  MenuItem(title: 'BOQ Management', route: '/boq', category: _projectManagement, icon: LucideIcons.clipboardList),
+  MenuItem(title: 'Activity History', route: '/activity-history', category: _projectManagement, icon: LucideIcons.history),
 
   // Procurement
+  MenuItem(title: 'Sample Management', route: '/samples', category: _procurement, icon: LucideIcons.layers),
+  MenuItem(title: 'Installation Management', route: '/installations', category: _procurement, icon: LucideIcons.layers),
+  MenuItem(title: 'Purchase Requests', route: '/purchase-requests', category: _procurement, icon: LucideIcons.shoppingCart),
+  MenuItem(title: 'Vendor Comparison', route: '/vendor-comparison', category: _procurement, icon: LucideIcons.arrowLeftRight),
   MenuItem(
-    title: 'Sample Management',
-    route: '/samples',
+    title: 'Selected Vendors',
+    route: '/vendor-comparison/selected-vendors',
     category: _procurement,
-    icon: LucideIcons.layers,
+    icon: LucideIcons.arrowLeftRight,
   ),
-  MenuItem(
-    title: 'Purchase Requests',
-    route: '/purchase-requests',
-    category: _procurement,
-    icon: LucideIcons.shoppingCart,
-    hidden: false,
-  ),
-  MenuItem(
-    title: 'Purchase Orders',
-    route: '/purchase-orders',
-    category: _procurement,
-    icon: LucideIcons.fileText,
-  ),
+  MenuItem(title: 'Purchase Orders', route: '/purchase-orders', category: _procurement, icon: LucideIcons.fileText),
 
   // Delivery & Inspection
-  MenuItem(
-    title: 'Delivery Challans',
-    route: '/challans',
-    category: _deliveryInspection,
-    icon: LucideIcons.truck,
-  ),
-  MenuItem(
-    title: 'MER',
-    route: '/mer',
-    category: _deliveryInspection,
-    icon: LucideIcons.fileCheck,
-    hidden: true,
-  ),
-  MenuItem(
-    title: 'MIR',
-    route: '/mir',
-    category: _deliveryInspection,
-    icon: LucideIcons.eye,
-    hidden: false,
-  ),
-  MenuItem(
-    title: 'ITR',
-    route: '/itr',
-    category: _deliveryInspection,
-    icon: LucideIcons.hammer,
-    hidden: false,
-  ),
+  MenuItem(title: 'Delivery Challans', route: '/challans', category: _deliveryInspection, icon: LucideIcons.truck),
+  MenuItem(title: 'MIR', route: '/mir', category: _deliveryInspection, icon: LucideIcons.clipboardCheck),
+  MenuItem(title: 'ITR', route: '/itr', category: _deliveryInspection, icon: LucideIcons.hammer),
 
   // Billing
-  MenuItem(
-    title: 'Billing & Invoices',
-    route: '/billing',
-    category: _billing,
-    icon: LucideIcons.receipt,
-    hidden: true,
-  ),
+  MenuItem(title: 'Billing', route: '/billing', category: _billing, icon: LucideIcons.receipt),
 
-  // Inventory
-  MenuItem(
-    title: 'Inventory',
-    route: '/inventory',
-    category: _inventory,
-    icon: LucideIcons.warehouse,
-    hidden: true,
-  ),
-  MenuItem(
-    title: 'Stock Overview',
-    route: '/stock-areas',
-    category: _inventory,
-    icon: LucideIcons.warehouse,
-    hidden: true,
-  ),
-  MenuItem(
-    title: 'Product Master',
-    route: '/materials',
-    category: _inventory,
-    icon: LucideIcons.package,
-    hidden: true,
-  ),
-  MenuItem(
-    title: 'Stock Transfers',
-    route: '/stock-transfers',
-    category: _inventory,
-    icon: LucideIcons.arrowRightLeft,
-    hidden: true,
-  ),
-  MenuItem(
-    title: 'Consumption',
-    route: '/consumption',
-    category: _inventory,
-    icon: LucideIcons.trendingDown,
-    hidden: true,
-  ),
-  MenuItem(
-    title: 'Returns',
-    route: '/returns',
-    category: _inventory,
-    icon: LucideIcons.undo2,
-    hidden: true,
-  ),
+  // Vendor Management
+  MenuItem(title: 'Vendors', route: '/vendors', category: _vendorManagement, icon: LucideIcons.building2),
 
-  // Documents
-  MenuItem(
-    title: 'Repository',
-    route: '/documents',
-    category: _documents,
-    icon: LucideIcons.folderOpen,
-    hidden: true,
-  ),
+  // Global
+  MenuItem(title: 'Live Location', route: '/live-location', category: _global, icon: LucideIcons.mapPin),
+  MenuItem(title: 'Add Inventory', route: '/inventory', category: _global, icon: LucideIcons.packagePlus),
+  MenuItem(title: 'Search', route: '/search', category: _global, icon: LucideIcons.search),
 
-  // Analytics
-  MenuItem(
-    title: 'Reports',
-    route: '/reports',
-    category: _analytics,
-    icon: Icons.bar_chart,
-    hidden: true,
-  ),
-  MenuItem(
-    title: 'Audit Logs',
-    route: '/audit-logs',
-    category: _analytics,
-    icon: LucideIcons.history,
-    hidden: true,
-  ),
+  // Settings (admin)
+  MenuItem(title: 'User Management', route: '/user-management', category: _settings, icon: LucideIcons.users),
+  MenuItem(title: 'Access Control', route: '/access-control', category: _settings, icon: LucideIcons.shield),
+
+  // Older mobile-only screens, kept reachable by URL but not in the sidebar
+  MenuItem(title: 'MER', route: '/mer', category: _deliveryInspection, icon: LucideIcons.fileCheck, hidden: true),
+  MenuItem(title: 'Stock Overview', route: '/stock-areas', category: _global, icon: LucideIcons.warehouse, hidden: true),
+  MenuItem(title: 'Product Master', route: '/materials', category: _global, icon: LucideIcons.package, hidden: true),
+  MenuItem(title: 'Stock Transfers', route: '/stock-transfers', category: _global, icon: LucideIcons.arrowRightLeft, hidden: true),
+  MenuItem(title: 'Consumption', route: '/consumption', category: _global, icon: LucideIcons.trendingDown, hidden: true),
+  MenuItem(title: 'Returns', route: '/returns', category: _global, icon: LucideIcons.undo2, hidden: true),
+  MenuItem(title: 'Repository', route: '/documents', category: _global, icon: LucideIcons.folderOpen, hidden: true),
+  MenuItem(title: 'Reports', route: '/reports', category: _global, icon: Icons.bar_chart, hidden: true),
+  MenuItem(title: 'Audit Logs', route: '/audit-logs', category: _global, icon: LucideIcons.history, hidden: true),
 ];
 
 /// Get menu items grouped by category

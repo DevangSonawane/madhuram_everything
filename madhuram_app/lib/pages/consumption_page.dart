@@ -168,9 +168,8 @@ class _ConsumptionPageState extends State<ConsumptionPage> {
                   children: [
                     Text(
                       'Consumption',
-                      style: TextStyle(
-                        fontSize: responsive.value(mobile: 22, tablet: 26, desktop: 28),
-                        fontWeight: FontWeight.bold,
+                      style: AppTheme.display(
+                        size: responsive.value(mobile: 22, tablet: 26, desktop: 28),
                         color: isDark ? AppTheme.darkForeground : AppTheme.lightForeground,
                       ),
                       overflow: TextOverflow.ellipsis,
@@ -396,9 +395,8 @@ class _ConsumptionPageState extends State<ConsumptionPage> {
           MadCardHeader(
             title: MadCardTitle(
               'Consumption by Department/Floor',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
+              style: AppTheme.display(
+                size: 16,
                 color: isDark ? AppTheme.darkForeground : AppTheme.lightForeground,
               ),
             ),
@@ -581,9 +579,8 @@ class _ConsumptionPageState extends State<ConsumptionPage> {
             const SizedBox(height: 24),
             Text(
               _searchQuery.isEmpty ? 'No consumption records yet' : 'No records found',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
+              style: AppTheme.display(
+                size: 18,
                 color: isDark ? AppTheme.darkForeground : AppTheme.lightForeground,
               ),
             ),

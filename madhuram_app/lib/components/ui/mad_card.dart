@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../theme/app_theme.dart';
 
 /// Card component matching shadcn/ui Card
 class MadCard extends StatelessWidget {
@@ -32,20 +33,14 @@ class MadCard extends StatelessWidget {
       margin: margin,
       decoration: BoxDecoration(
         color: color ?? theme.cardTheme.color,
-        borderRadius: borderRadius ?? BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.3 : 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        borderRadius: borderRadius ?? BorderRadius.circular(14),
+        boxShadow: AppTheme.cardShadow,
         border: Border.all(
-          color: (isDark ? Colors.white : Colors.black).withOpacity(0.05),
+          color: isDark ? AppTheme.darkBorder : AppTheme.lightBorder,
         ),
       ),
       child: ClipRRect(
-        borderRadius: borderRadius ?? BorderRadius.circular(12),
+        borderRadius: borderRadius ?? BorderRadius.circular(14),
         child: Material(
           color: Colors.transparent,
           child: padding != null
@@ -87,7 +82,7 @@ class MadCardHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: padding ?? const EdgeInsets.all(24),
+      padding: padding ?? const EdgeInsets.all(16),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -125,7 +120,7 @@ class MadCardContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: padding ?? const EdgeInsets.fromLTRB(24, 0, 24, 24),
+      padding: padding ?? const EdgeInsets.fromLTRB(16, 0, 16, 16),
       child: child,
     );
   }
@@ -155,7 +150,7 @@ class MadCardFooter extends StatelessWidget {
           ),
         ),
       ),
-      padding: padding ?? const EdgeInsets.all(24),
+      padding: padding ?? const EdgeInsets.all(16),
       child: child,
     );
   }

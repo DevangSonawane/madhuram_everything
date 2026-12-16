@@ -158,7 +158,7 @@ class _ProblemBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const red = Color(0xFFDC2626);
+    const red = Color(0xFFC43F58);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(12),

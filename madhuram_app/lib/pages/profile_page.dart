@@ -176,12 +176,10 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     final role = auth.userRole ?? '';
     final canManageUsersByRole =
         role == 'admin' || role == 'operational_manager';
-    final canViewUserManagementTab =
-        canManageUsersByRole &&
-        hasFunctionAccess(user, 'settings.user_management');
-    final canViewAccessControlTab =
-        canManageUsersByRole &&
-        hasFunctionAccess(user, 'settings.access_control');
+    // User Management and Access Control now have their own screens (same as
+    // the web app), so the old profile tabs are no longer shown.
+    final canViewUserManagementTab = false && canManageUsersByRole;
+    final canViewAccessControlTab = false && canManageUsersByRole;
 
     if ((canViewUserManagementTab || canViewAccessControlTab) &&
         !_attemptedUsersLoad) {
@@ -231,13 +229,12 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
           children: [
             Text(
               'Profile & Settings',
-              style: TextStyle(
-                fontSize: responsive.value(
+              style: AppTheme.display(
+                size: responsive.value(
                   mobile: 22,
                   tablet: 26,
                   desktop: 28,
                 ),
-                fontWeight: FontWeight.bold,
                 color: isDark
                     ? AppTheme.darkForeground
                     : AppTheme.lightForeground,
@@ -372,13 +369,12 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                   ),
                   Text(
                     'Personal Information',
-                    style: TextStyle(
-                      fontSize: responsive.value(
+                    style: AppTheme.display(
+                      size: responsive.value(
                         mobile: 16,
                         tablet: 17,
                         desktop: 18,
                       ),
-                      fontWeight: FontWeight.w600,
                       color: isDark
                           ? AppTheme.darkForeground
                           : AppTheme.lightForeground,
@@ -411,13 +407,12 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                 children: [
                   Text(
                     'App Information',
-                    style: TextStyle(
-                      fontSize: responsive.value(
+                    style: AppTheme.display(
+                      size: responsive.value(
                         mobile: 16,
                         tablet: 17,
                         desktop: 18,
                       ),
-                      fontWeight: FontWeight.w600,
                       color: isDark
                           ? AppTheme.darkForeground
                           : AppTheme.lightForeground,
@@ -459,9 +454,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       child: Center(
         child: Text(
           initials.isNotEmpty ? initials : 'U',
-          style: TextStyle(
-            fontSize: responsive.value(mobile: 22, tablet: 26, desktop: 28),
-            fontWeight: FontWeight.bold,
+          style: AppTheme.display(
+            size: responsive.value(mobile: 22, tablet: 26, desktop: 28),
             color: Colors.white,
           ),
         ),
@@ -482,9 +476,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       children: [
         Text(
           auth.userName ?? '—',
-          style: TextStyle(
-            fontSize: responsive.value(mobile: 20, tablet: 22, desktop: 24),
-            fontWeight: FontWeight.bold,
+          style: AppTheme.display(
+            size: responsive.value(mobile: 20, tablet: 22, desktop: 24),
           ),
           textAlign: centered ? TextAlign.center : TextAlign.start,
         ),
@@ -528,13 +521,12 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                 children: [
                   Text(
                     'Appearance',
-                    style: TextStyle(
-                      fontSize: responsive.value(
+                    style: AppTheme.display(
+                      size: responsive.value(
                         mobile: 16,
                         tablet: 17,
                         desktop: 18,
                       ),
-                      fontWeight: FontWeight.w600,
                       color: isDark
                           ? AppTheme.darkForeground
                           : AppTheme.lightForeground,
@@ -645,13 +637,12 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                   children: [
                     Text(
                       'Operational Manager',
-                      style: TextStyle(
-                        fontSize: responsive.value(
+                      style: AppTheme.display(
+                        size: responsive.value(
                           mobile: 16,
                           tablet: 17,
                           desktop: 18,
                         ),
-                        fontWeight: FontWeight.w600,
                         color: isDark
                             ? AppTheme.darkForeground
                             : AppTheme.lightForeground,
@@ -747,9 +738,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
           children: [
             Text(
               'User Management',
-              style: TextStyle(
-                fontSize: responsive.value(mobile: 16, tablet: 17, desktop: 18),
-                fontWeight: FontWeight.w600,
+              style: AppTheme.display(
+                size: responsive.value(mobile: 16, tablet: 17, desktop: 18),
                 color: isDark
                     ? AppTheme.darkForeground
                     : AppTheme.lightForeground,
@@ -1019,9 +1009,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
           Expanded(
             child: Text(
               'Access Control',
-              style: TextStyle(
-                fontSize: responsive.value(mobile: 16, tablet: 17, desktop: 18),
-                fontWeight: FontWeight.w600,
+              style: AppTheme.display(
+                size: responsive.value(mobile: 16, tablet: 17, desktop: 18),
                 color: isDark
                     ? AppTheme.darkForeground
                     : AppTheme.lightForeground,

@@ -76,6 +76,7 @@ class LocationTrackingService with WidgetsBindingObserver {
   String? _activeToken;
 
   StreamSubscription<Position>? _positions;
+  Future<bool>? _startingStream;
   StreamSubscription<ServiceStatus>? _gps;
   Timer? _flushTimer;
   Timer? _heartbeat;
@@ -105,8 +106,11 @@ class LocationTrackingService with WidgetsBindingObserver {
   // Wiring
   // ---------------------------------------------------------------------------
 
+  static bool get _isSupportedPlatform =>
+      !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+
   Future<void> initialize(ProviderContainer container) async {
-    if (kIsWeb || !(Platform.isAndroid || Platform.isIOS)) return;
+    if (!_isSupportedPlatform) return;
     _container = container;
     WidgetsBinding.instance.removeObserver(this);
     WidgetsBinding.instance.addObserver(this);
@@ -162,7 +166,9 @@ class LocationTrackingService with WidgetsBindingObserver {
   /// Asks the backend whether we should be tracking, and starts / stops.
   /// Call on app start, resume, login and after a check-in.
   Future<void> syncWithServer({int? fallbackAttendanceId}) async {
-    if (_container == null) return;
+    // Deliberately not gated on initialize(): a check-in must start tracking
+    // even if app bootstrap is still running (or failed part-way).
+    if (!_isSupportedPlatform) return;
     if (_syncing) {
       // A check-in can land while a resume-sync is in flight; run again after.
       _syncAgain = true;
@@ -344,7 +350,20 @@ class LocationTrackingService with WidgetsBindingObserver {
   Future<bool> _startPositionStream() async {
     if (!_active) return false;
     if (_positions != null) return true;
+    // start(), the GPS-status listener and app-resume can all call this at
+    // once; without this guard each would open its own stream.
+    final pending = _startingStream;
+    if (pending != null) return pending;
+    final future = _doStartPositionStream();
+    _startingStream = future;
+    try {
+      return await future;
+    } finally {
+      _startingStream = null;
+    }
+  }
 
+  Future<bool> _doStartPositionStream() async {
     final permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied ||
         permission == LocationPermission.deniedForever) {
@@ -358,6 +377,8 @@ class LocationTrackingService with WidgetsBindingObserver {
       return false;
     }
 
+    // stop() may have run while we awaited the checks above.
+    if (!_active) return false;
     _positions = Geolocator.getPositionStream(
       locationSettings: _settings(),
     ).listen((p) => _onPosition(p), onError: _handleLocationError);
@@ -450,13 +471,16 @@ class LocationTrackingService with WidgetsBindingObserver {
   /// fails. Safe to call any time; re-sending a batch is deduped server-side.
   Future<void> flush({bool ignoreBackoff = false}) async {
     if (_flushing || _attendanceId == null) return;
-    if (_activeToken == null || _activeToken!.isEmpty) return;
     final next = _nextFlushAt;
     if (!ignoreBackoff && next != null && DateTime.now().isBefore(next)) {
       return;
     }
     _flushing = true;
     try {
+      // Read the stored token rather than the auth listener's copy, so
+      // uploads work even if initialize() has not run yet.
+      final token = await AuthStorage.getToken();
+      if (token == null || token.isEmpty) return;
       while (true) {
         final attendanceId = _attendanceId;
         if (attendanceId == null) return;
@@ -471,6 +495,9 @@ class LocationTrackingService with WidgetsBindingObserver {
           points: batch.map((e) => e.payload).toList(),
         );
         final code = res['status'] as int? ?? 0;
+        debugPrint(
+          '[LocationTracker] sent ${batch.length} point(s) → $code ${res['body']}',
+        );
 
         if (code >= 200 && code < 300) {
           await _queue.remove(batch);

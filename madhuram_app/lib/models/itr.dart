@@ -68,8 +68,9 @@ class ITR {
     final contractorPartData = json['contractor_part'] is Map
         ? Map<String, dynamic>.from(json['contractor_part'] as Map)
         : <String, dynamic>{};
-    final lodhaPmcData = json['lodha_pmc'] is Map
-        ? Map<String, dynamic>.from(json['lodha_pmc'] as Map)
+    final rawPmc = json['part_b_lodha_pmc'] ?? json['lodha_pmc'];
+    final lodhaPmcData = rawPmc is Map
+        ? Map<String, dynamic>.from(rawPmc)
         : <String, dynamic>{};
 
     final resolvedItrId = readString([
@@ -104,10 +105,12 @@ class ITR {
       contractorPart: json['contractor_part'] is String ? json['contractor_part'] : null,
       lodhaPmc: json['lodha_pmc'] is String ? json['lodha_pmc'] : null,
       discipline: readString([json['discipline'], contractorPartData['discipline']]),
-      dynamicField: json['dynamic_field'] as Map<String, dynamic>?,
-      status: json['status'],
+      dynamicField: json['dynamic_field'] is Map
+          ? Map<String, dynamic>.from(json['dynamic_field'] as Map)
+          : null,
+      status: readString([json['status'], json['workflow_status'], itrHeader['workflow_status'], 'DRAFT']),
       createdAt: json['created_at'] != null
-          ? DateTime.tryParse(json['created_at'])
+          ? DateTime.tryParse(json['created_at'].toString())
           : null,
       pmcEngineer: readString([
         json['pmc_engineer'],

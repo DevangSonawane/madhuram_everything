@@ -9,6 +9,8 @@ import 'package:printing/printing.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart';
 import 'api_client.dart';
 import 'file_service.dart';
+import 'hiranandani_boq_parser.dart';
+import 'rustomjee_boq_parser.dart';
 
 /// BOQ Item extracted from PDF
 class ExtractedBOQItem {
@@ -139,11 +141,6 @@ class BOQExtractor {
     return parsed.toStringAsFixed(places);
   }
 
-  static double _toNumber(dynamic value) {
-    final parsed = double.tryParse(_toDecimalString(value));
-    return parsed ?? double.nan;
-  }
-
   static List<String> _splitLines(String rawText) => rawText
       .split(RegExp(r'\r?\n'))
       .map(_normalizeSpaces)
@@ -183,7 +180,7 @@ class BOQExtractor {
     final hsnMatch = RegExp(r'\b(\d{6})\b').firstMatch(line);
     final tailMatch = RegExp(r'\b([A-Za-z]{1,10})\s+(-?\d[\d,]*\.?\d*)\s+(-?\d[\d,]*\.?\d*)\s+(-?\d[\d,]*\.?\d*)\s*$').firstMatch(line);
     if (hsnMatch == null || tailMatch == null) return null;
-    final beforeTail = line.substring(0, tailMatch.start).trim();
+    final beforeTail = line.substring(itemNoMatch.end, tailMatch.start).trim();
     final hsnIndex = beforeTail.indexOf(hsnMatch.group(1)!);
     final description = _normalizeSpaces(
       hsnIndex >= 0 ? beforeTail.substring(0, hsnIndex) : beforeTail.replaceFirst(hsnMatch.group(0)!, ''),
@@ -206,62 +203,6 @@ class BOQExtractor {
       rateText: _toFixedDecimalString(rateRaw),
       amountText: _toFixedDecimalString(amountRaw),
     );
-  }
-
-  static ExtractedBOQItem? _parseHiranandaniRow(String line, String currentSection) {
-    final normalized = _normalizeSpaces(line);
-    final itemNoMatch = RegExp(r'^(?:\(\s*\d+\s*\)|\d+\))|^\d+\b').firstMatch(normalized);
-    if (itemNoMatch == null) return null;
-    final itemNo = itemNoMatch.group(0)!.replaceAll(' ', '');
-    final sacMatch = RegExp(r'\bSac(?:\s*Code)?\s*[:\-]?\s*(\d[\d\s]{5,10})\b', caseSensitive: false).firstMatch(normalized);
-    final sacCode = sacMatch != null ? sacMatch.group(1)!.replaceAll(RegExp(r'\s+'), '') : '';
-    final stripped = sacMatch != null
-        ? normalized.substring(sacMatch.end).trim()
-        : normalized.replaceFirst(RegExp(r'^\(\d+\)\s*'), '');
-    final tokens = stripped.split(RegExp(r'\s+')).where((t) => t.isNotEmpty).toList();
-    if (tokens.length < 4) return null;
-    for (var t = tokens.length - 1; t >= 3; t--) {
-      final value = _toNumber(tokens[t]);
-      final unitPrice = _toNumber(tokens[t - 1]);
-      final qtyA = _toNumber(tokens[t - 2]);
-      final qtyB = _toNumber(tokens[t - 3]);
-      if (!value.isFinite || !unitPrice.isFinite) continue;
-      if (qtyA.isFinite) {
-        final desc = _normalizeSpaces(tokens.take(t - 2).join(' ')).trim();
-        if (desc.isEmpty) continue;
-        return ExtractedBOQItem(
-          itemNo: itemNo,
-          description: desc,
-          unit: tokens[t - 2],
-          quantity: _toDecimalString(tokens[t - 3]),
-          category: currentSection.isNotEmpty ? currentSection : 'General',
-          sacCode: sacCode.isNotEmpty ? sacCode : null,
-          rate: unitPrice,
-          amount: value,
-          qtyText: _toDecimalString(tokens[t - 3]),
-          rateText: _toFixedDecimalString(tokens[t - 1]),
-          amountText: _toFixedDecimalString(tokens[t]),
-        );
-      }
-      if (qtyB.isFinite) {
-        final desc = _normalizeSpaces(tokens.take(t - 3).join(' ')).trim();
-        if (desc.isEmpty) continue;
-        return ExtractedBOQItem(
-          itemNo: itemNo,
-          description: desc,
-          unit: tokens[t - 2],
-          quantity: _toDecimalString(tokens[t - 3]),
-          category: currentSection.isNotEmpty ? currentSection : 'General',
-          sacCode: sacCode.isNotEmpty ? sacCode : null,
-          rate: unitPrice,
-          amount: value,
-          qtyText: _toDecimalString(tokens[t - 3]),
-          rateText: _toFixedDecimalString(tokens[t - 1]),
-          amountText: _toFixedDecimalString(tokens[t]),
-        );
-      }
-    }
-    return null;
   }
 
   /// Pick and extract BOQ from a PDF file
@@ -305,6 +246,9 @@ class BOQExtractor {
       _log('extractFromFile started path=${file.path} client=${client ?? "(none)"} projectId=${projectId ?? "(none)"}');
       final bytes = await file.readAsBytes();
       _log('extractFromFile read ${bytes.length} bytes');
+      if ((client ?? '').trim().toLowerCase() == 'rustomjee') {
+        return extractRustomjeeBoq(bytes);
+      }
       final local = await extractFromBytes(bytes, client: client);
       _log('extractFromFile local result success=${local.success} items=${local.items.length} error=${local.error ?? "(none)"}');
       if (local.success) return local;
@@ -385,16 +329,29 @@ class BOQExtractor {
         final lines = extractor.extractTextLines(startPageIndex: i, endPageIndex: i);
         _log('extractRawText page=$i textLines=${lines.length}');
         if (lines.isNotEmpty) {
-          final ordered = [...lines]
+          // Same reading order as the web parser: rows top to bottom, then left
+          // to right, with everything on one baseline kept on one line.
+          int rowOf(TextWord w) => (w.bounds.bottom / 2).round() * 2;
+          final words = [for (final line in lines) ...line.wordCollection]
             ..sort((a, b) {
-              final topDelta = (a.bounds.top - b.bounds.top).abs();
-              if (topDelta > 1) return b.bounds.top.compareTo(a.bounds.top);
-              return a.bounds.left.compareTo(b.bounds.left);
+              final byRow = rowOf(a).compareTo(rowOf(b));
+              return byRow != 0 ? byRow : a.bounds.left.compareTo(b.bounds.left);
             });
-          for (final line in ordered) {
-            final text = _normalizeSpaces(line.text);
+          final row = StringBuffer();
+          int? lastRow;
+          void endRow() {
+            final text = _normalizeSpaces(row.toString());
             if (text.isNotEmpty) buffer.writeln(text);
+            row.clear();
           }
+
+          for (final word in words) {
+            final current = rowOf(word);
+            if (lastRow != null && (current - lastRow).abs() > 3) endRow();
+            row.write('${word.text} ');
+            lastRow = current;
+          }
+          endRow();
           _log('extractRawText page=$i accumulatedLength=${buffer.length}');
           continue;
         }
@@ -674,8 +631,61 @@ class BOQExtractor {
     );
   }
 
+  /// Rejoins item numbers split across lines and moves an item number that was
+  /// read after or inside its own row back to the front.
+  static List<String> _repairLodhaLines(List<String> raw) {
+    const number = r'(?:\d+\.\d+\.\d+|\d+\.\d+)';
+    final hierarchicalStart = RegExp('^$number\\b');
+    final partialStart = RegExp(r'^((?:\d+\.\d+\.)\d)\b(.*)$');
+    final itemStart = RegExp(r'^(?:\d+\.\d+\.\d+|\d+\.\d+|\d+)\b');
+    final trailing = RegExp('^(.*\\S)\\s+($number)\\s*\$');
+    final embedded = RegExp('^(.*?)\\s+($number)\\s+(.*\\S)\$');
+    final hsn = RegExp(r'\b\d{6}\b');
+    final tail = RegExp(
+      r'\b[A-Za-z]{1,10}\s+-?\d[\d,]*\.?\d*\s+-?\d[\d,]*\.?\d*\s+-?\d[\d,]*\.?\d*\s*$',
+    );
+    bool isRow(String text) => hsn.hasMatch(text) && tail.hasMatch(text);
+
+    final joined = <String>[];
+    for (var i = 0; i < raw.length; i++) {
+      final line = raw[i];
+      final next = i + 1 < raw.length ? raw[i + 1] : '';
+      final partial = partialStart.firstMatch(line);
+      final digit = RegExp(r'^(\d)\s*(.*)$').firstMatch(next);
+      if (partial != null && digit != null && !hierarchicalStart.hasMatch(next)) {
+        joined.add('${partial.group(1)}${digit.group(1)}${partial.group(2)}'.trim());
+        final rest = digit.group(2)!.trim();
+        if (rest.isNotEmpty) joined.add(rest);
+        i++;
+        continue;
+      }
+      joined.add(line);
+    }
+
+    final result = <String>[];
+    for (final line in joined) {
+      if (!itemStart.hasMatch(line)) {
+        final t = trailing.firstMatch(line);
+        if (t != null && isRow(t.group(1)!)) {
+          result.add('${t.group(2)} ${t.group(1)}');
+          continue;
+        }
+        final e = embedded.firstMatch(line);
+        if (e != null && isRow('${e.group(2)} ${e.group(3)}')) {
+          result.add(e.group(1)!.trim());
+          result.add('${e.group(2)} ${e.group(3)}');
+          continue;
+        }
+      }
+      result.add(line);
+    }
+    return result;
+  }
+
   static BOQExtractionResult _extractLodhaFromText(String rawText) {
-    final lines = _splitLines(rawText).where((line) => !_isLikelyFooterOrHeader(line)).toList();
+    final lines = _repairLodhaLines(_splitLines(rawText))
+        .where((line) => !_isLikelyFooterOrHeader(line))
+        .toList();
     final items = <ExtractedBOQItem>[];
     final sections = <String>[];
     var projectName = '';
@@ -807,84 +817,8 @@ class BOQExtractor {
         : BOQExtractionResult(items: items, projectName: projectName);
   }
 
-  static BOQExtractionResult _extractHiranandaniFromText(String rawText) {
-    final lines = _splitLines(rawText);
-    final items = <ExtractedBOQItem>[];
-    final sections = <String>[];
-    var currentSection = '';
-
-    void pushSection(String name) {
-      final normalized = _normalizeSpaces(name);
-      if (normalized.isEmpty || (sections.isNotEmpty && sections.last == normalized)) return;
-      sections.add(normalized);
-    }
-
-    final sectionRe = RegExp(r'^\d+\s+[A-Za-z].+');
-    final itemStartRe = RegExp(r'^(?:\(\s*\d+\s*\)|\d+\))');
-    final lumpSumAuRe = RegExp(r'^\d+\s+AU\s+[\d,]+(\.\d+)?\b', caseSensitive: false);
-
-    for (var i = 0; i < lines.length; i++) {
-      var line = _normalizeSpaces(lines[i])
-          .replaceAll(RegExp(r'\(\s*(\d+)\s*\)'), r'($1)')
-          .replaceAll(RegExp(r'^(\d+)\)'), r'($1)');
-      if (line.isEmpty) continue;
-      if (RegExp(r'Sr\s*No\.?\s*Service\s*Description', caseSensitive: false).hasMatch(line)) continue;
-      if (RegExp(r'^Building\s*:', caseSensitive: false).hasMatch(line)) continue;
-      if (RegExp(r'Corporate\s*Addr', caseSensitive: false).hasMatch(line)) continue;
-      if (RegExp(r'Page\s*No\.?\s*:', caseSensitive: false).hasMatch(line)) continue;
-
-      if (sectionRe.hasMatch(line) && !itemStartRe.hasMatch(line) && !lumpSumAuRe.hasMatch(line)) {
-        currentSection = line.replaceFirst(RegExp(r'^\d+\s+'), '').trim();
-        pushSection(currentSection);
-        continue;
-      }
-
-      if (lumpSumAuRe.hasMatch(line) ||
-          (!itemStartRe.hasMatch(line) && !RegExp(r'\bSac\s*:\s*\d[\d\s]{5,10}\b', caseSensitive: false).hasMatch(line))) {
-        continue;
-      }
-
-      var joined = line;
-      var consumed = 0;
-      while (i + 1 < lines.length && consumed < 30) {
-        var next = _normalizeSpaces(lines[i + 1])
-            .replaceAll(RegExp(r'\(\s*(\d+)\s*\)'), r'($1)')
-            .replaceAll(RegExp(r'^(\d+)\)'), r'($1)');
-        if (next.isEmpty) {
-          i++;
-          consumed++;
-          continue;
-        }
-        if (sectionRe.hasMatch(next) &&
-            !itemStartRe.hasMatch(next) &&
-            !RegExp(r'^Building\s*:', caseSensitive: false).hasMatch(next) &&
-            !RegExp(r'Sr\s*No\.?\s*Service', caseSensitive: false).hasMatch(next)) {
-          break;
-        }
-        if (itemStartRe.hasMatch(next)) break;
-        if (lumpSumAuRe.hasMatch(next) ||
-            RegExp(r'\b(CGST|SGST|INR)\b', caseSensitive: false).hasMatch(next) ||
-            RegExp(r'Sr\s*No\.?\s*Service\s*Description', caseSensitive: false).hasMatch(next) ||
-            RegExp(r'^Building\s*:', caseSensitive: false).hasMatch(next) ||
-            RegExp(r'Corporate\s*Addr', caseSensitive: false).hasMatch(next) ||
-            RegExp(r'Page\s*No\.?\s*:', caseSensitive: false).hasMatch(next)) {
-          i++;
-          consumed++;
-          continue;
-        }
-        joined = '$joined $next'.trim();
-        i++;
-        consumed++;
-      }
-
-      final parsed = _parseHiranandaniRow(joined, currentSection);
-      if (parsed != null) items.add(parsed);
-    }
-
-    return items.isEmpty
-        ? const BOQExtractionResult(error: 'No BOQ items found in the PDF. The format may not be supported.')
-        : BOQExtractionResult(items: items, projectName: '');
-  }
+  static BOQExtractionResult _extractHiranandaniFromText(String rawText) =>
+      parseHiranandaniText(rawText);
 
   /// Convert extracted items to table format
   static List<Map<String, dynamic>> mapToTableRows(List<ExtractedBOQItem> items, {int baseId = 0}) {

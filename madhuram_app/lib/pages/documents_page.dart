@@ -29,7 +29,7 @@ class Document {
 
   Color get iconColor {
     switch (type.toLowerCase()) {
-      case 'pdf': return const Color(0xFFEF4444);
+      case 'pdf': return const Color(0xFFE15C74);
       case 'xlsx': case 'xls': return const Color(0xFF22C55E);
       case 'docx': case 'doc': return const Color(0xFF3B82F6);
       case 'jpg': case 'jpeg': case 'png': return const Color(0xFF8B5CF6);
@@ -115,7 +115,7 @@ class _DocumentsPageFullState extends State<DocumentsPageFull> {
         if (!isMobile) Row(children: [
           Expanded(child: StatCard(title: 'Total Files', value: _documents.length.toString(), icon: LucideIcons.files, iconColor: AppTheme.primaryColor)),
           const SizedBox(width: 16),
-          Expanded(child: StatCard(title: 'PDFs', value: _documents.where((d) => d.type == 'pdf').length.toString(), icon: LucideIcons.fileText, iconColor: const Color(0xFFEF4444))),
+          Expanded(child: StatCard(title: 'PDFs', value: _documents.where((d) => d.type == 'pdf').length.toString(), icon: LucideIcons.fileText, iconColor: const Color(0xFFE15C74))),
           const SizedBox(width: 16),
           Expanded(child: StatCard(title: 'Spreadsheets', value: _documents.where((d) => d.type == 'xlsx' || d.type == 'xls').length.toString(), icon: LucideIcons.fileSpreadsheet, iconColor: const Color(0xFF22C55E))),
           const SizedBox(width: 16),

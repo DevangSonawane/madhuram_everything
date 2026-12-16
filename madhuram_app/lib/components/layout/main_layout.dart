@@ -60,13 +60,13 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
   }) {
     return Scaffold(
       key: _scaffoldKey,
-      backgroundColor:
-          isDark ? AppTheme.darkBackground : AppTheme.lightBackground,
+      backgroundColor: isDark
+          ? AppTheme.darkBackground
+          : AppTheme.lightBackground,
       drawer: widget.showSidebar && (responsive.isMobile || responsive.isTablet)
           ? Drawer(
-              width: responsive.isMobile
-                  ? responsive.screenWidth * 0.85
-                  : 288,
+              width: 280,
+              shape: const RoundedRectangleBorder(),
               child: AppSidebar(
                 isCollapsed: false,
                 currentRoute: widget.currentRoute,
@@ -108,16 +108,25 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
                   },
                 ),
                 Expanded(
-                  child: Padding(
-                    padding: responsive.padding,
-                    child: Align(
-                      alignment: Alignment.topCenter,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          maxWidth: 1400,
-                          minWidth: 0,
+                  // The header already clears the status bar. Without removing
+                  // that inset here, every ListView adds it again as a gap.
+                  child: MediaQuery.removePadding(
+                    context: context,
+                    removeTop: true,
+                    child: SafeArea(
+                      top: false,
+                      child: Padding(
+                        padding: responsive.padding,
+                        child: Align(
+                          alignment: Alignment.topCenter,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              maxWidth: 1400,
+                              minWidth: 0,
+                            ),
+                            child: content,
+                          ),
                         ),
-                        child: content,
                       ),
                     ),
                   ),
@@ -151,7 +160,9 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
         });
       }
       return Scaffold(
-        backgroundColor: isDark ? AppTheme.darkBackground : AppTheme.lightBackground,
+        backgroundColor: isDark
+            ? AppTheme.darkBackground
+            : AppTheme.lightBackground,
         body: const SizedBox.shrink(),
       );
     }
@@ -165,14 +176,16 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
         });
       }
       return Scaffold(
-        backgroundColor: isDark ? AppTheme.darkBackground : AppTheme.lightBackground,
+        backgroundColor: isDark
+            ? AppTheme.darkBackground
+            : AppTheme.lightBackground,
         body: const SizedBox.shrink(),
       );
     }
 
     _redirectInProgress = false;
 
-    final normalizedRoute = normalizeRouteForAccess(widget.currentRoute);
+    final normalizedRoute = widget.currentRoute;
     final hasAccess = hasRouteAccess(user, normalizedRoute);
     final visibleRoute = getFirstVisibleMenuRoute(user: user) ?? '/profile';
 

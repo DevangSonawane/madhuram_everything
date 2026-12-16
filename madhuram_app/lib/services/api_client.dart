@@ -34,13 +34,15 @@ class ApiClient {
   }
 
   static Future<http.Response> _request(
-    Future<http.Response> Function() requestFn,
-  ) async {
+    Future<http.Response> Function() requestFn, {
+    bool retry = true,
+    Duration timeout = _httpTimeout,
+  }) async {
     for (var attempt = 0; attempt < 2; attempt++) {
       try {
-        return await requestFn().timeout(_httpTimeout);
+        return await requestFn().timeout(timeout);
       } on TimeoutException {
-        if (attempt == 0) {
+        if (attempt == 0 && retry) {
           await Future<void>.delayed(const Duration(milliseconds: 600));
           continue;
         }
@@ -49,7 +51,7 @@ class ApiClient {
           'Request timeout while contacting $baseUrl. Check internet/API and retry.',
         );
       } on SocketException {
-        if (attempt == 0) {
+        if (attempt == 0 && retry) {
           await Future<void>.delayed(const Duration(milliseconds: 600));
           continue;
         }
@@ -219,7 +221,12 @@ class ApiClient {
     final error = (data is Map && ((data['error'] ?? data['message']) != null))
         ? (data['error'] ?? data['message'])
         : response.reasonPhrase;
-    return {'success': false, 'error': error, 'status': response.statusCode};
+    return {
+      'success': false,
+      'error': error,
+      'status': response.statusCode,
+      if (data is Map) 'body': data,
+    };
   }
 
   static Future<String?> _getToken() => AuthStorage.getToken();
@@ -3308,4 +3315,90 @@ class ApiClient {
   ) => updatePR(id, data);
 
   static Future<Map<String, dynamic>> deletePr(String id) => deletePR(id);
+
+  // ============================================================================
+  // Generic JSON helpers (used by the screens ported from the web app)
+  // ============================================================================
+
+  /// GET a JSON endpoint relative to [baseUrl]. Returns `{success, data}` or
+  /// `{success: false, error, status}` like every other ApiClient call.
+  static Future<Map<String, dynamic>> getJson(
+    String path, {
+    Map<String, String>? query,
+  }) async {
+    final token = await _getToken();
+    var uri = Uri.parse('$baseUrl$path');
+    if (query != null && query.isNotEmpty) {
+      uri = uri.replace(queryParameters: {...uri.queryParameters, ...query});
+    }
+    final res = await _get(uri, headers: _authHeaders(token));
+    return _handleResponse(res);
+  }
+
+  /// Send multipart form data, with any number of files under each field name.
+  static Future<Map<String, dynamic>> sendForm(
+    String method,
+    String path,
+    Map<String, String> fields, {
+    Map<String, List<File>> files = const {},
+    Duration timeout = const Duration(seconds: 60),
+  }) async {
+    final token = await _getToken();
+    final request = http.MultipartRequest(method, Uri.parse('$baseUrl$path'));
+    if (token != null && token.isNotEmpty) {
+      request.headers['Authorization'] = 'Bearer $token';
+    }
+    request.fields.addAll(fields);
+    try {
+      for (final entry in files.entries) {
+        for (final file in entry.value) {
+          request.files.add(
+            await http.MultipartFile.fromPath(entry.key, file.path),
+          );
+        }
+      }
+      final streamed = await request.send().timeout(timeout);
+      return _handleResponse(await http.Response.fromStream(streamed));
+    } on TimeoutException {
+      return {
+        'success': false,
+        'error': 'The server took too long to respond. Please try again.',
+        'status': 408,
+      };
+    } on SocketException {
+      return {
+        'success': false,
+        'error': 'Unable to reach the server. Check your internet connection.',
+        'status': 503,
+      };
+    } catch (e) {
+      return {'success': false, 'error': 'Upload failed: $e', 'status': 500};
+    }
+  }
+
+  /// Send a JSON body with [method] (POST, PUT, PATCH or DELETE).
+  static Future<Map<String, dynamic>> sendJson(
+    String method,
+    String path, {
+    Object? body,
+  }) async {
+    final token = await _getToken();
+    final uri = Uri.parse('$baseUrl$path');
+    final headers = _authHeaders(token);
+    final encoded = body == null ? null : jsonEncode(body);
+    final send = switch (method.toUpperCase()) {
+      'POST' => http.post,
+      'PUT' => http.put,
+      'PATCH' => http.patch,
+      'DELETE' => http.delete,
+      _ => throw ArgumentError('Unsupported method $method'),
+    };
+    // Never sent twice: a slow save that did reach the server would be saved again.
+    final res = await _request(
+      () => send(uri, headers: headers, body: encoded),
+      retry: false,
+      timeout: const Duration(seconds: 60),
+    );
+    return _handleResponse(res);
+  }
 }

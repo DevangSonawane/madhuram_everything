@@ -10,6 +10,8 @@ import '../utils/app_navigation.dart';
 import '../utils/formatters.dart';
 import '../utils/responsive.dart';
 import '../utils/riverpod_context.dart';
+import '../utils/access_control.dart';
+import '../components/parity/permission_gate.dart';
 
 class AddInventoryPage extends StatefulWidget {
   final bool fullScreen;
@@ -771,9 +773,8 @@ class _AddInventoryPageState extends State<AddInventoryPage> {
                     const SizedBox(height: 10),
                     Text(
                       'Add Inventory',
-                      style: TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w700,
+                      style: AppTheme.display(
+                        size: 28,
                         color: isDark
                             ? AppTheme.darkForeground
                             : AppTheme.lightForeground,
@@ -866,9 +867,8 @@ class _AddInventoryPageState extends State<AddInventoryPage> {
               value,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.w700,
+              style: AppTheme.display(
+                size: 24,
                 color: isDark
                     ? AppTheme.darkForeground
                     : AppTheme.lightForeground,
@@ -915,10 +915,10 @@ class _AddInventoryPageState extends State<AddInventoryPage> {
             const SizedBox(height: 16),
             SizedBox(
               width: double.infinity,
-              child: MadButton(
+              child: PermissionGate(allowed: canCreate(context.appAuth.user, 'inventory'), child: MadButton(
                 text: '+ Add inventory',
                 onPressed: _openCreateDialog,
-              ),
+              )),
             ),
           ],
         ),
@@ -1148,9 +1148,8 @@ class _AddInventoryPageState extends State<AddInventoryPage> {
             const SizedBox(width: 8),
             Text(
               'Inventory',
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w600,
+              style: AppTheme.display(
+                size: 17,
                 color: isDark
                     ? AppTheme.darkForeground
                     : AppTheme.lightForeground,
@@ -1370,7 +1369,7 @@ class _AddInventoryPageState extends State<AddInventoryPage> {
                     extra: item.id,
                   ),
                 ),
-                MadButton(
+                if (canEdit(context.appAuth.user, 'inventory')) MadButton(
                   text: 'Edit',
                   size: ButtonSize.sm,
                   variant: ButtonVariant.outline,
@@ -1378,7 +1377,7 @@ class _AddInventoryPageState extends State<AddInventoryPage> {
                   disabled: pending,
                   onPressed: () => _openEdit(item),
                 ),
-                MadButton(
+                if (canDelete(context.appAuth.user, 'inventory')) MadButton(
                   text: 'Delete',
                   size: ButtonSize.sm,
                   variant: ButtonVariant.destructive,

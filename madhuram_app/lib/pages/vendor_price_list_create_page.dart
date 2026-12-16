@@ -398,15 +398,14 @@ class _VendorPriceListCreatePageState extends State<VendorPriceListCreatePage> {
           children: [
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         'Uploaded Inventory Items',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
+                        style: AppTheme.display(
+                          size: 18,
                         ),
                       ),
                       SizedBox(height: 4),
@@ -523,11 +522,10 @@ class _VendorPriceListCreatePageState extends State<VendorPriceListCreatePage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
+                          Text(
                             'Version Name',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w700,
+                            style: AppTheme.display(
+                              size: 18,
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -561,11 +559,10 @@ class _VendorPriceListCreatePageState extends State<VendorPriceListCreatePage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
+                          Text(
                             'Upload File',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w700,
+                            style: AppTheme.display(
+                              size: 18,
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -683,9 +680,8 @@ class _VendorPriceListCreatePageState extends State<VendorPriceListCreatePage> {
                                   _uploadedItems.isNotEmpty
                                       ? 'Edit Uploaded Items'
                                       : 'Manual Item Entry',
-                                  style: const TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w700,
+                                  style: AppTheme.display(
+                                    size: 18,
                                   ),
                                 ),
                                 const Spacer(),

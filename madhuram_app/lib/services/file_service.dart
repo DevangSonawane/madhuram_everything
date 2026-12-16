@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -239,10 +240,13 @@ class FileService {
       final path = await FilePicker.platform.saveFile(
         dialogTitle: 'Save file as',
         fileName: filename,
+        // Android and iOS write the file themselves and refuse to save without this.
+        bytes: Uint8List.fromList(bytes),
       );
       if (path != null) {
-        final file = File(path);
-        await file.writeAsBytes(bytes);
+        if (!Platform.isAndroid && !Platform.isIOS) {
+          await File(path).writeAsBytes(bytes);
+        }
         return path;
       }
     } catch (e) {

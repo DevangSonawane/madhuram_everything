@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../utils/access_control.dart' show isAdminUser;
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../components/layout/main_layout.dart';
@@ -531,8 +532,7 @@ class _MyAttendancePageState extends State<MyAttendancePage> {
     final responsive = Responsive(context);
     final isMobile = responsive.isMobile;
     final authUser = context.appAuth.user;
-    final isAdmin =
-        (authUser?['role']?.toString() ?? '').toLowerCase() == 'admin';
+    final isAdmin = isAdminUser(authUser);
 
     final presentCount = _records
         .where((e) => _resolveStatus(e).toLowerCase() == 'present')

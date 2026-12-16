@@ -134,9 +134,8 @@ class _MaterialsPageState extends State<MaterialsPage> {
                   children: [
                     Text(
                       'Product Master',
-                      style: TextStyle(
-                        fontSize: responsive.value(mobile: 22, tablet: 26, desktop: 28),
-                        fontWeight: FontWeight.bold,
+                      style: AppTheme.display(
+                        size: responsive.value(mobile: 22, tablet: 26, desktop: 28),
                         color: isDark ? AppTheme.darkForeground : AppTheme.lightForeground,
                       ),
                       overflow: TextOverflow.ellipsis,
@@ -632,9 +631,8 @@ class _MaterialsPageState extends State<MaterialsPage> {
             const SizedBox(height: 24),
             Text(
               _searchQuery.isEmpty ? 'No materials yet' : 'No materials found',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
+              style: AppTheme.display(
+                size: 18,
                 color: isDark ? AppTheme.darkForeground : AppTheme.lightForeground,
               ),
             ),
@@ -676,9 +674,8 @@ class _MaterialsPageState extends State<MaterialsPage> {
             const SizedBox(height: 16),
             Text(
               'Failed to load materials',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
+              style: AppTheme.display(
+                size: 18,
                 color: isDark ? AppTheme.darkForeground : AppTheme.lightForeground,
               ),
             ),

@@ -292,9 +292,8 @@ class _InventoryHistoryPageState extends State<InventoryHistoryPage> {
                     children: [
                       Text(
                         'Inventory History',
-                        style: TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w700,
+                        style: AppTheme.display(
+                          size: 28,
                           color: isDark
                               ? AppTheme.darkForeground
                               : AppTheme.lightForeground,
@@ -679,9 +678,8 @@ class _InventoryHistoryPageState extends State<InventoryHistoryPage> {
             const SizedBox(height: 6),
             Text(
               value.toString(),
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
+              style: AppTheme.display(
+                size: 20,
                 color: isDark
                     ? AppTheme.darkForeground
                     : AppTheme.lightForeground,

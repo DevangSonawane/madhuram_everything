@@ -61,9 +61,8 @@ class GenericPage extends StatelessWidget {
                       SizedBox(height: responsive.value(mobile: 16, tablet: 20, desktop: 24)),
                       Text(
                         title,
-                        style: TextStyle(
-                          fontSize: responsive.value(mobile: 20, tablet: 22, desktop: 24),
-                          fontWeight: FontWeight.bold,
+                        style: AppTheme.display(
+                          size: responsive.value(mobile: 20, tablet: 22, desktop: 24),
                           color: isDark ? AppTheme.darkForeground : AppTheme.lightForeground,
                         ),
                         textAlign: TextAlign.center,
@@ -109,9 +108,8 @@ class GenericPage extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: TextStyle(
-                      fontSize: responsive.value(mobile: 22, tablet: 26, desktop: 28),
-                      fontWeight: FontWeight.bold,
+                    style: AppTheme.display(
+                      size: responsive.value(mobile: 22, tablet: 26, desktop: 28),
                       color: isDark ? AppTheme.darkForeground : AppTheme.lightForeground,
                     ),
                   ),

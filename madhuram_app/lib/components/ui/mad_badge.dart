@@ -39,7 +39,7 @@ class MadBadge extends StatelessWidget {
         textColor = isDark ? AppTheme.darkForeground : AppTheme.lightForeground;
         break;
       case BadgeVariant.destructive:
-        backgroundColor = const Color(0xFFEF4444);
+        backgroundColor = const Color(0xFFE15C74);
         textColor = Colors.white;
         break;
       case BadgeVariant.outline:
@@ -102,36 +102,57 @@ class StatusBadge extends StatelessWidget {
 
   const StatusBadge({super.key, required this.status});
 
+  static const _brand = (AppTheme.brand50, AppTheme.brand700, AppTheme.brand200);
+  static const _moss = (Color(0x267BC49A), Color(0xFF3A8560), Color(0x4D7BC49A));
+  static const _clay = (Color(0x26F0A868), Color(0xFFC56F35), Color(0x4DF0A868));
+  static const _rose = (Color(0x26F2879A), Color(0xFFC43F58), Color(0x4DF2879A));
+
   @override
   Widget build(BuildContext context) {
-    BadgeVariant variant;
-    
-    switch (status.toLowerCase()) {
-      case 'active':
-      case 'approved':
-      case 'completed':
-      case 'paid':
-      case 'received':
-        variant = BadgeVariant.success;
-        break;
-      case 'pending':
-      case 'draft':
-      case 'planning':
-        variant = BadgeVariant.warning;
-        break;
-      case 'rejected':
-      case 'cancelled':
-      case 'failed':
-        variant = BadgeVariant.destructive;
-        break;
-      case 'in progress':
-      case 'submitted':
-        variant = BadgeVariant.primary;
-        break;
-      default:
-        variant = BadgeVariant.secondary;
-    }
-
-    return MadBadge(text: status, variant: variant);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final (bg, fg, ring) = switch (status.trim().toLowerCase()) {
+      'planning' || 'issued' || 'submitted' || 'in progress' => _brand,
+      'active' ||
+      'delivered' ||
+      'present' ||
+      'low' ||
+      'approved' ||
+      'completed' ||
+      'paid' ||
+      'received' => _moss,
+      'on hold' || 'pending' || 'pending review' || 'medium' || 'draft' => _clay,
+      'high' || 'rejected' || 'cancelled' || 'failed' => _rose,
+      _ =>
+        isDark
+            ? (AppTheme.darkMuted, AppTheme.darkForeground, AppTheme.darkBorder)
+            : (AppTheme.lightMuted, AppTheme.ink500, AppTheme.lightBorder),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(color: ring),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(color: fg, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              status,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fg),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

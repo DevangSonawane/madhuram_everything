@@ -240,9 +240,8 @@ class _InventoryItemHistoryPageState extends State<InventoryItemHistoryPage> {
                     children: [
                       Text(
                         'Inventory Item History',
-                        style: TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w700,
+                        style: AppTheme.display(
+                          size: 28,
                           color: isDark
                               ? AppTheme.darkForeground
                               : AppTheme.lightForeground,

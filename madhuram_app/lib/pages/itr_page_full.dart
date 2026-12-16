@@ -1,5 +1,9 @@
+import '../services/pdf/inspection_sheets.dart';
+import '../components/parity/parity_kit.dart' show extractRecord;
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import '../utils/riverpod_context.dart';
+import '../utils/access_control.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -52,6 +56,42 @@ const Map<String, String> _disciplineLabelToApi = {
   'Surveying': 'SURVEYING',
 };
 
+int _int(dynamic v) => (num.tryParse('${v ?? ''}'.trim()) ?? 0).toInt();
+
+/// Work items and shaft rows with the number types the web app sends.
+List<Map<String, dynamic>> _workItemsPayload(dynamic rows) => [
+  if (rows is List)
+    for (final r in rows.whereType<Map>())
+      {
+        'item_description': '${r['item_description'] ?? ''}',
+        'size': '${r['size'] ?? ''}',
+        'quantity': num.tryParse('${r['quantity'] ?? ''}') ?? 0,
+        'unit': '${r['unit'] ?? ''}',
+        'boq_id': _int(r['boq_id']),
+        'boq_qty':
+            num.tryParse('${r['boq_qty'] ?? ''}') ??
+            num.tryParse('${r['quantity'] ?? ''}') ??
+            0,
+      },
+];
+
+List<Map<String, dynamic>> _shaftPayload(dynamic rows) {
+  if (rows is! List) return [];
+  final filled = rows
+      .whereType<Map>()
+      .where((r) => r.values.any((v) => '${v ?? ''}'.trim().isNotEmpty))
+      .toList();
+  return [
+    for (final (i, r) in filled.indexed)
+      {
+        'shaft_no': _int(r['shaft_no']) == 0 ? i + 1 : _int(r['shaft_no']),
+        'staff_id': _int(r['staff_id']) == 0 ? i + 1 : _int(r['staff_id']),
+        'staff_name': '${r['staff_name'] ?? ''}',
+        'staff_number': '${r['staff_number'] ?? ''}',
+      },
+  ];
+}
+
 Map<String, dynamic> _buildItrPayload(
   Map<String, dynamic> formData,
   String projectId,
@@ -68,6 +108,9 @@ Map<String, dynamic> _buildItrPayload(
 
   return {
     'project_id': int.tryParse(projectId) ?? projectId,
+    'po_id': _int(formData['po_id']),
+    'mir_id': _int(formData['mir_id']),
+    'sample_id': formData['sample_id'] ?? '',
     'project_info': {
       'project_name': formData['project_name'] ?? '',
       'project_code': formData['project_code'] ?? '',
@@ -98,15 +141,11 @@ Map<String, dynamic> _buildItrPayload(
           num.tryParse((formData['previous_quantity'] ?? '0').toString()) ?? 0,
       'current_qty':
           num.tryParse((formData['current_quantity'] ?? '0').toString()) ?? 0,
-      'unit': formData['quantity_unit'] ?? '',
+      'unit': '${formData['quantity_unit'] ?? ''}'.toUpperCase(),
     },
     'description_of_work': formData['description_of_works'] ?? '',
-    'work_items': (formData['work_items'] is List)
-        ? formData['work_items']
-        : <Map<String, dynamic>>[],
-    'shaft_details': (formData['shaft_details'] is List)
-        ? formData['shaft_details']
-        : <Map<String, dynamic>>[],
+    'work_items': _workItemsPayload(formData['work_items']),
+    'shaft_details': _shaftPayload(formData['shaft_details']),
     'attachments': {
       'drawing_attached': _yesNoNaToApi(formData['drawing_attachment']),
       'drawing_ref_no': formData['specific_drawing_ref_no'] ?? '',
@@ -217,8 +256,7 @@ String _yesNoNaToApi(dynamic value) {
   final v = (value ?? '').toString().trim().toUpperCase();
   if (v == 'YES') return 'YES';
   if (v == 'NO') return 'NO';
-  if (v == 'N/A' || v == 'NA') return 'NA';
-  return 'NO';
+  return 'NA';
 }
 
 /// Installation Test Report page with PO-like shell and dedicated manual entry route.
@@ -235,6 +273,7 @@ class _ITRPageFullState extends ConsumerState<ITRPageFull> {
   String? _error;
   List<ITR> _itrs = [];
   String _searchQuery = '';
+  DateTime? _dateFilter;
   int _currentPage = 1;
   final int _itemsPerPage = 10;
   final _searchController = TextEditingController();
@@ -314,8 +353,25 @@ class _ITRPageFullState extends ConsumerState<ITRPageFull> {
     }
   }
 
+  DateTime? _itrDate(ITR i) =>
+      DateTime.tryParse(i.inspectionDateTime ?? '') ?? i.createdAt;
+
   List<ITR> get _filteredITRs {
-    List<ITR> result = _itrs;
+    List<ITR> result = [..._itrs];
+    final day = _dateFilter;
+    if (day != null) {
+      result = result.where((i) {
+        final d = _itrDate(i)?.toLocal();
+        return d != null &&
+            d.year == day.year &&
+            d.month == day.month &&
+            d.day == day.day;
+      }).toList();
+    }
+    result.sort(
+      (a, b) =>
+          (_itrDate(b) ?? DateTime(0)).compareTo(_itrDate(a) ?? DateTime(0)),
+    );
     if (_searchQuery.isNotEmpty) {
       final query = _searchQuery.toLowerCase();
       result = result
@@ -323,7 +379,12 @@ class _ITRPageFullState extends ConsumerState<ITRPageFull> {
             (i) =>
                 i.itrRefNo.toLowerCase().contains(query) ||
                 (i.projectName?.toLowerCase().contains(query) ?? false) ||
-                (i.discipline?.toLowerCase().contains(query) ?? false),
+                (i.discipline?.toLowerCase().contains(query) ?? false) ||
+                (i.status?.toLowerCase().contains(query) ?? false) ||
+                (i.materialCode?.toLowerCase().contains(query) ?? false) ||
+                '${i.lodhaPmcData?['inspection_code'] ?? ''}'
+                    .toLowerCase()
+                    .contains(query),
           )
           .toList();
     }
@@ -391,13 +452,12 @@ class _ITRPageFullState extends ConsumerState<ITRPageFull> {
                     children: [
                       Text(
                         'Installation Test Report',
-                        style: TextStyle(
-                          fontSize: responsive.value(
+                        style: AppTheme.display(
+                          size: responsive.value(
                             mobile: 24,
                             tablet: 30,
                             desktop: 32,
                           ),
-                          fontWeight: FontWeight.w800,
                           color: isDark
                               ? AppTheme.darkForeground
                               : AppTheme.lightForeground,
@@ -420,7 +480,7 @@ class _ITRPageFullState extends ConsumerState<ITRPageFull> {
                     ],
                   ),
                 ),
-                MadButton(
+                if (canCreate(context.appAuth.user, 'itr')) MadButton(
                   text: 'Create ITR',
                   icon: LucideIcons.filePenLine,
                   variant: ButtonVariant.primary,
@@ -484,9 +544,8 @@ class _ITRPageFullState extends ConsumerState<ITRPageFull> {
                   children: [
                     Text(
                       'ITR Preview',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w600,
+                      style: AppTheme.display(
+                        size: 20,
                         color: isDark
                             ? AppTheme.darkForeground
                             : AppTheme.lightForeground,
@@ -722,9 +781,8 @@ class _ITRPageFullState extends ConsumerState<ITRPageFull> {
                 Expanded(
                   child: Text(
                     'Recent ITRs',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
+                    style: AppTheme.display(
+                      size: 18,
                       color: isDark
                           ? AppTheme.darkForeground
                           : AppTheme.lightForeground,
@@ -784,6 +842,33 @@ class _ITRPageFullState extends ConsumerState<ITRPageFull> {
                       _currentPage = 1;
                     }),
                   ),
+                ),
+                InputChip(
+                  avatar: const Icon(LucideIcons.calendar, size: 16),
+                  label: Text(
+                    _dateFilter == null
+                        ? 'Filter by date'
+                        : '${_dateFilter!.day}/${_dateFilter!.month}/${_dateFilter!.year}',
+                  ),
+                  onDeleted: _dateFilter == null
+                      ? null
+                      : () => setState(() {
+                          _dateFilter = null;
+                          _currentPage = 1;
+                        }),
+                  onPressed: () async {
+                    final d = await showDatePicker(
+                      context: context,
+                      initialDate: _dateFilter ?? DateTime.now(),
+                      firstDate: DateTime(2000),
+                      lastDate: DateTime(2100),
+                    );
+                    if (d == null || !mounted) return;
+                    setState(() {
+                      _dateFilter = d;
+                      _currentPage = 1;
+                    });
+                  },
                 ),
               ],
             ),
@@ -941,7 +1026,7 @@ class _ITRPageFullState extends ConsumerState<ITRPageFull> {
                     icon: LucideIcons.eye,
                     onTap: () => _showITRDetails(itr),
                   ),
-                  MadMenuItem(
+                  if (canEdit(context.appAuth.user, 'itr')) MadMenuItem(
                     label: 'Edit',
                     icon: LucideIcons.pencil,
                     onTap: () => _showEditITRDialog(itr),
@@ -951,17 +1036,17 @@ class _ITRPageFullState extends ConsumerState<ITRPageFull> {
                     icon: LucideIcons.fileText,
                     onTap: () {},
                   ),
-                  MadMenuItem(
+                  if (canPerform(context.appAuth.user, [...actionKeys('itr', 'approve'), ...actionKeys('itr', 'edit')])) MadMenuItem(
                     label: 'Update Status',
                     icon: LucideIcons.save,
                     onTap: () => _showStatusUpdateDialog(itr),
                   ),
-                  MadMenuItem(
+                  if (canPerform(context.appAuth.user, [...actionKeys('itr', 'approve'), ...actionKeys('itr', 'edit')])) MadMenuItem(
                     label: 'Mark Complete',
                     icon: LucideIcons.circleCheck,
                     onTap: () => _markITRComplete(itr),
                   ),
-                  MadMenuItem(
+                  if (canDelete(context.appAuth.user, 'itr')) MadMenuItem(
                     label: 'Delete',
                     icon: LucideIcons.trash2,
                     destructive: true,
@@ -1056,9 +1141,8 @@ class _ITRPageFullState extends ConsumerState<ITRPageFull> {
             const SizedBox(height: 24),
             Text(
               'No ITRs yet',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
+              style: AppTheme.display(
+                size: 18,
                 color: isDark
                     ? AppTheme.darkForeground
                     : AppTheme.lightForeground,
@@ -1095,9 +1179,8 @@ class _ITRPageFullState extends ConsumerState<ITRPageFull> {
             const SizedBox(height: 16),
             Text(
               'Failed to load ITRs',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
+              style: AppTheme.display(
+                size: 18,
                 color: isDark
                     ? AppTheme.darkForeground
                     : AppTheme.lightForeground,
@@ -1123,6 +1206,16 @@ class _ITRPageFullState extends ConsumerState<ITRPageFull> {
         ),
       ),
     );
+  }
+
+  Future<void> _downloadItrPdf(String id) async {
+    try {
+      final res = await ApiClient.getJson('/api/itr/${Uri.encodeComponent(id)}');
+      if (res['success'] != true) throw Exception(res['error'] ?? 'Unable to load ITR.');
+      await shareItrPdf(extractRecord(res['data'], ['itr']), itrId: id);
+    } catch (e) {
+      if (mounted) showToast(context, e.toString().replaceFirst('Exception: ', ''));
+    }
   }
 
   void _showITRDetails(ITR itr) {
@@ -1152,12 +1245,20 @@ class _ITRPageFullState extends ConsumerState<ITRPageFull> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      itr.itrRefNo,
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w600,
+                    Expanded(
+                      child: Text(
+                        itr.itrRefNo,
+                        style: AppTheme.display(
+                          size: 20,
+                        ),
                       ),
+                    ),
+                    IconButton(
+                      tooltip: 'Download PDF',
+                      onPressed: itr.id.isEmpty
+                          ? null
+                          : () => _downloadItrPdf(itr.id),
+                      icon: const Icon(Icons.download),
                     ),
                     IconButton(
                       onPressed: () => Navigator.pop(context),
@@ -1317,7 +1418,8 @@ class _ITRPageFullState extends ConsumerState<ITRPageFull> {
               'project_name': projectNameController.text.trim().isEmpty
                   ? null
                   : projectNameController.text.trim(),
-              'discipline': selectedDiscipline,
+              'discipline':
+                  _disciplineLabelToApi[selectedDiscipline] ?? selectedDiscipline,
             };
             itrRefController.dispose();
             projectNameController.dispose();
@@ -1797,14 +1899,148 @@ class _ITRManualEntryFormState extends State<_ITRManualEntryForm> {
                           : fieldValue('description')));
           return {
             'item_description': description,
-            'size': item['size']?.toString() ?? '',
-            'quantity': item['quantity']?.toString() ?? '',
+            'size': (item['specification'] ?? item['size'])?.toString() ?? '',
+            'quantity':
+                (item['issued_qty'] ?? item['quantity'] ?? item['qty'])
+                    ?.toString() ??
+                '',
             'unit': item['unit']?.toString() ?? '',
+            'boq_id': item['boq_id']?.toString() ?? '',
+            'boq_qty':
+                (item['boq_issued_qty'] ??
+                        item['boq_qty'] ??
+                        item['issued_qty'] ??
+                        item['quantity'] ??
+                        item['qty'])
+                    ?.toString() ??
+                '',
           };
         })
         .where((item) => item['item_description']!.trim().isNotEmpty)
         .toList();
   }
+
+  static String _first(List<dynamic> values) {
+    for (final v in values) {
+      final text = v is Map || v is List ? '' : '${v ?? ''}'.trim();
+      if (text.isNotEmpty) return text;
+    }
+    return '';
+  }
+
+  static Map<String, dynamic> _map(dynamic v) =>
+      v is Map ? Map<String, dynamic>.from(v) : const {};
+
+  static Map<String, dynamic> _record(dynamic data, String key) {
+    final m = _map(data);
+    if (m[key] is Map) return _map(m[key]);
+    if (m['data'] is Map) return _record(m['data'], key);
+    return m;
+  }
+
+  /// Fills the form from a record; blank values never clear what is typed.
+  void _fill(Map<TextEditingController, String> values) {
+    values.forEach((controller, value) {
+      if (value.isNotEmpty) controller.text = value;
+    });
+  }
+
+  void _fillFromSample(
+    Map<String, dynamic> sample,
+    List<Map<String, String>> items,
+  ) {
+    final loc = _map(sample['location']);
+    void ifEmpty(TextEditingController c, String v) {
+      if (c.text.trim().isEmpty) c.text = v;
+    }
+
+    final tower = _first([loc['block'], sample['building_name']]);
+    ifEmpty(_towerBlockController, tower);
+    ifEmpty(_floorController, _first([loc['floor']]));
+    ifEmpty(_roomAreaController, _first([loc['flat_no']]));
+    ifEmpty(
+      _descriptionController,
+      _first([
+        sample['work_done'],
+        items.map((i) => i['item_description']).join(', '),
+      ]),
+    );
+    if (_shaftDetails.isEmpty) {
+      _shaftDetails.add({
+        'shaft_no': '1',
+        'staff_id': '',
+        'staff_name': tower,
+        'staff_number': _first([loc['floor']]),
+      });
+    }
+  }
+
+  Future<void> _applyPo(String? value) async {
+    setState(() => _selectedPoId = value);
+    if (value == null || value.isEmpty) return;
+    final res = await ApiClient.getPoById(value);
+    if (!mounted || _selectedPoId != value) return;
+    if (res['success'] != true) {
+      _autofillFailed('PO');
+      return;
+    }
+    final po = _record(res['data'], 'po');
+    final project = _map(po['project']);
+    final vendor = _map(po['vendor']);
+    final items = po['items'] is List ? po['items'] : po['po_items'];
+    final item = items is List && items.isNotEmpty ? _map(items.first) : const {};
+    setState(() {
+      _fill({
+        _projectNameController: _first([po['project_name'], project['project_name'], project['name']]),
+        _projectCodeController: _first([po['project_code'], project['project_code'], project['code']]),
+        _clientEmployerController: _first([po['company_name'], po['client_name'], _map(po['client'])['name']]),
+        _contractorController: _first([po['contact_person'], po['contractor']]),
+        _vendorCodeController: _first([po['vendor_code'], vendor['vendor_code'], vendor['id']]),
+        _materialCodeController: _first([item['hsn'], item['item_code']]),
+        _workOrderNoController: _first([po['order_no'], po['workorder_no'], po['work_order_no']]),
+      });
+    });
+  }
+
+  Future<void> _applyMir(String? value) async {
+    setState(() => _selectedMirId = value);
+    if (value == null || value.isEmpty) return;
+    final res = await ApiClient.getMirById(value);
+    if (!mounted || _selectedMirId != value) return;
+    if (res['success'] != true) {
+      _autofillFailed('MIR');
+      return;
+    }
+    final mir = _record(res['data'], 'mir');
+    final project = _map(mir['project']);
+    final items = mir['items'];
+    final item = items is List && items.isNotEmpty ? _map(items.first) : const {};
+    final poId = _first([mir['po_id']]);
+    final sampleId = _first([mir['sample_id']]);
+    setState(() {
+      if (poId.isNotEmpty) _selectedPoId = poId;
+      _fill({
+        _projectNameController: _first([mir['project_name'], project['project_name'], project['name']]),
+        _projectCodeController: _first([mir['project_code'], project['project_code'], project['code']]),
+        _clientEmployerController: _first([mir['client_name']]),
+        _pmcEngineerController: _first([mir['pmc'], mir['pmc_engineer']]),
+        _contractorController: _first([mir['contractor']]),
+        _vendorCodeController: _first([mir['vendor_code']]),
+        _materialCodeController: _first([mir['material_code'], item['item_code']]),
+        _workOrderNoController: _first([mir['work_order_no'], mir['workorder_no']]),
+        _submittedToController: _first([_map(mir['request_submission'])['submitted_to']]),
+      });
+      if (_itrRefController.text.trim().isEmpty) {
+        _itrRefController.text = _first([mir['mir_reference_no'], mir['mir_refrence_no']]);
+      }
+    });
+    if (sampleId.isNotEmpty && sampleId != _selectedSampleId) {
+      await _handleSampleChanged(sampleId);
+    }
+  }
+
+  void _autofillFailed(String what) => ScaffoldMessenger.of(context)
+      .showSnackBar(SnackBar(content: Text('Unable to load $what details.')));
 
   Future<void> _handleSampleChanged(String? value) async {
     final sampleValue = (value ?? '').trim();
@@ -1835,7 +2071,6 @@ class _ITRManualEntryFormState extends State<_ITRManualEntryForm> {
           ..clear()
           ..addAll(localItems);
       });
-      return;
     }
 
     setState(() => _loadingSampleItems = true);
@@ -1843,14 +2078,14 @@ class _ITRManualEntryFormState extends State<_ITRManualEntryForm> {
       final result = await ApiClient.getSampleById(sampleValue);
       if (!mounted) return;
       if (result['success'] == true) {
-        final sample = Map<String, dynamic>.from(
-          (result['data'] as Map?) ?? const {},
-        );
+        if (_selectedSampleId != sampleValue) return;
+        final sample = _record(result['data'], 'sample');
         final items = _mapSampleItems(sample['item_description']);
         setState(() {
           _workItems
             ..clear()
             ..addAll(items);
+          _fillFromSample(sample, items);
         });
       }
     } catch (_) {
@@ -2355,9 +2590,8 @@ class _ITRManualEntryFormState extends State<_ITRManualEntryForm> {
                   children: [
                     Text(
                       'Project Info and ITR Header',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
+                      style: AppTheme.display(
+                        size: 16,
                         color: isDark
                             ? AppTheme.darkForeground
                             : AppTheme.lightForeground,
@@ -2440,7 +2674,7 @@ class _ITRManualEntryFormState extends State<_ITRManualEntryForm> {
                         );
                       }).toList(),
                       onChanged: (value) =>
-                          setState(() => _selectedPoId = value),
+                          _applyPo(value),
                     ),
                     const SizedBox(height: 16),
                     MadSelect<String>(
@@ -2462,7 +2696,7 @@ class _ITRManualEntryFormState extends State<_ITRManualEntryForm> {
                         );
                       }).toList(),
                       onChanged: (value) =>
-                          setState(() => _selectedMirId = value),
+                          _applyMir(value),
                     ),
                     const SizedBox(height: 16),
                     MadSelect<String>(
@@ -2611,9 +2845,8 @@ class _ITRManualEntryFormState extends State<_ITRManualEntryForm> {
                             'Work Items and Shaft Details',
                             maxLines: 2,
                             softWrap: true,
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
+                            style: AppTheme.display(
+                              size: 16,
                               color: isDark
                                   ? AppTheme.darkForeground
                                   : AppTheme.lightForeground,
@@ -2710,9 +2943,8 @@ class _ITRManualEntryFormState extends State<_ITRManualEntryForm> {
                             'Shaft Details',
                             maxLines: 2,
                             softWrap: true,
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
+                            style: AppTheme.display(
+                              size: 16,
                               color: isDark
                                   ? AppTheme.darkForeground
                                   : AppTheme.lightForeground,
@@ -2804,9 +3036,8 @@ class _ITRManualEntryFormState extends State<_ITRManualEntryForm> {
                   children: [
                     Text(
                       'Location, Quantity, and Description of Work',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
+                      style: AppTheme.display(
+                        size: 16,
                         color: isDark
                             ? AppTheme.darkForeground
                             : AppTheme.lightForeground,
@@ -2849,9 +3080,8 @@ class _ITRManualEntryFormState extends State<_ITRManualEntryForm> {
                   children: [
                     Text(
                       'Clearances and Sign-off - Part A',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
+                      style: AppTheme.display(
+                        size: 16,
                         color: isDark
                             ? AppTheme.darkForeground
                             : AppTheme.lightForeground,
@@ -2895,9 +3125,8 @@ class _ITRManualEntryFormState extends State<_ITRManualEntryForm> {
                   children: [
                     Text(
                       'Quantity',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
+                      style: AppTheme.display(
+                        size: 16,
                         color: isDark
                             ? AppTheme.darkForeground
                             : AppTheme.lightForeground,
@@ -2943,9 +3172,8 @@ class _ITRManualEntryFormState extends State<_ITRManualEntryForm> {
                   children: [
                     Text(
                       'Description and Attachments',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
+                      style: AppTheme.display(
+                        size: 16,
                         color: isDark
                             ? AppTheme.darkForeground
                             : AppTheme.lightForeground,
@@ -3113,9 +3341,8 @@ class _ITRManualEntryFormState extends State<_ITRManualEntryForm> {
                   children: [
                     Text(
                       'Contractor Part',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
+                      style: AppTheme.display(
+                        size: 16,
                         color: isDark
                             ? AppTheme.darkForeground
                             : AppTheme.lightForeground,
@@ -3159,9 +3386,8 @@ class _ITRManualEntryFormState extends State<_ITRManualEntryForm> {
                   children: [
                     Text(
                       'Lodha PMC Part',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
+                      style: AppTheme.display(
+                        size: 16,
                         color: isDark
                             ? AppTheme.darkForeground
                             : AppTheme.lightForeground,

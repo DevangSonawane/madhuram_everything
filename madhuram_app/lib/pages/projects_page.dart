@@ -135,9 +135,8 @@ class _ProjectsPageState extends ConsumerState<ProjectsPage> {
                       children: [
                         Text(
                           'Projects',
-                          style: TextStyle(
-                            fontSize: responsive.value(mobile: 22, tablet: 26, desktop: 28),
-                            fontWeight: FontWeight.bold,
+                          style: AppTheme.display(
+                            size: responsive.value(mobile: 22, tablet: 26, desktop: 28),
                             color: isDark ? AppTheme.darkForeground : AppTheme.lightForeground,
                           ),
                         ),
@@ -252,9 +251,8 @@ class _ProjectsPageState extends ConsumerState<ProjectsPage> {
                           padding: const EdgeInsets.all(20),
                           child: Text(
                             'All Projects',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w600,
+                            style: AppTheme.display(
+                              size: 18,
                               color: isDark ? AppTheme.darkForeground : AppTheme.lightForeground,
                             ),
                           ),

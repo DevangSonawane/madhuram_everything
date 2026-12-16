@@ -1,12 +1,14 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import '../utils/access_control.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../theme/app_theme.dart';
 import '../services/api_client.dart';
 import '../services/file_service.dart';
 import '../services/excel_service.dart';
+import '../services/item_sheet.dart';
 import '../services/boq_extractor.dart';
 import '../models/boq.dart';
 import '../components/ui/mad_card.dart';
@@ -19,6 +21,11 @@ import '../components/ui/mad_skeleton.dart';
 import '../utils/responsive.dart';
 import '../utils/formatters.dart';
 import '../utils/riverpod_context.dart';
+import '../components/parity/boq_sheets.dart';
+import '../components/parity/parity_actions.dart';
+import '../components/parity/parity_kit.dart';
+import '../utils/boq_usage.dart';
+import 'boq_bulk_edit_page.dart';
 
 /// BOQ Management page matching React's BOQ.jsx
 class BOQPage extends StatefulWidget {
@@ -28,243 +35,19 @@ class BOQPage extends StatefulWidget {
   State<BOQPage> createState() => _BOQPageState();
 }
 
-class _AddBOQItemPage extends StatefulWidget {
-  final String projectId;
-  final String activeClient;
-
-  const _AddBOQItemPage({required this.projectId, this.activeClient = ''});
-
-  @override
-  State<_AddBOQItemPage> createState() => _AddBOQItemPageState();
-}
-
-class _AddBOQItemPageState extends State<_AddBOQItemPage> {
-  final _itemCodeController = TextEditingController();
-  final _descriptionController = TextEditingController();
-  final _categoryController = TextEditingController();
-  final _quantityController = TextEditingController();
-  final _unitController = TextEditingController();
-  final _rateController = TextEditingController();
-  final _floorController = TextEditingController();
-  bool _saving = false;
-
-  @override
-  void dispose() {
-    _itemCodeController.dispose();
-    _descriptionController.dispose();
-    _categoryController.dispose();
-    _quantityController.dispose();
-    _unitController.dispose();
-    _rateController.dispose();
-    _floorController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    if (_saving) return;
-    setState(() => _saving = true);
-    final quantity = double.tryParse(_quantityController.text.trim()) ?? 0;
-    final rate = double.tryParse(_rateController.text.trim()) ?? 0;
-    final amount = quantity * rate;
-    final client = widget.activeClient.trim().toLowerCase();
-
-    final data = {
-      'project_id': widget.projectId,
-      'item_code': _itemCodeController.text.trim(),
-      'description': _descriptionController.text.trim(),
-      'category': _categoryController.text.trim(),
-      'floor': _floorController.text.trim(),
-      'quantity': quantity.toString(),
-      'unit': _unitController.text.trim(),
-      'rate': rate.toString(),
-      'amount': amount.toString(),
-    };
-
-    late final Map<String, dynamic> result;
-    if (client == 'lodha') {
-      result = await ApiClient.createBOQLodha({
-        ...data,
-        'description': data['description'],
-        'section': data['category'],
-        'item_no': data['item_code'],
-        'hsn': data['item_code'],
-        'qty': data['quantity'],
-      });
-    } else if (client == 'hiranandani') {
-      result = await ApiClient.createBOQHiranandani({
-        ...data,
-        'description': data['description'],
-        'section': data['category'],
-        'item_no': data['item_code'],
-        'sac_code': data['item_code'],
-        'order_qty': data['quantity'],
-        'uom': data['unit'],
-        'unit_price': data['rate'],
-        'value': data['amount'],
-      });
-    } else {
-      result = await ApiClient.createBOQ(data);
-    }
-    if (!mounted) return;
-    setState(() => _saving = false);
-    if (result['success'] == true) {
-      Navigator.of(context).pop(true);
-      return;
-    }
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          ErrorHandler.getMessage(result['error'] ?? 'Failed to add item'),
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final responsive = Responsive(context);
-    final client = widget.activeClient.trim().toLowerCase();
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          client == 'lodha'
-              ? 'Add Lodha BOQ Item'
-              : client == 'hiranandani'
-              ? 'Add Hiranandani BOQ Item'
-              : 'Add BOQ Item',
-        ),
-      ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 900),
-          child: SingleChildScrollView(
-            padding: EdgeInsets.all(
-              responsive.value(mobile: 16, tablet: 20, desktop: 24),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                MadCard(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      children: [
-                        MadInput(
-                          controller: _itemCodeController,
-                          labelText: client == 'lodha'
-                              ? 'HSN/SAC Code'
-                              : client == 'hiranandani'
-                              ? 'SAC Code'
-                              : 'Item Code',
-                          hintText: client.isNotEmpty
-                              ? 'e.g. 995462'
-                              : 'Enter item code',
-                        ),
-                        const SizedBox(height: 16),
-                        MadInput(
-                          controller: _descriptionController,
-                          labelText: client == 'hiranandani'
-                              ? 'Service Description'
-                              : 'Item Description',
-                          hintText: 'Enter description',
-                        ),
-                        const SizedBox(height: 16),
-                        MadInput(
-                          controller: _categoryController,
-                          labelText: 'Section',
-                          hintText: 'Enter section',
-                        ),
-                        const SizedBox(height: 16),
-                        MadInput(
-                          controller: _floorController,
-                          labelText: 'Floor',
-                          hintText: 'Enter floor',
-                        ),
-                        const SizedBox(height: 16),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: MadInput(
-                                controller: _quantityController,
-                                labelText: client == 'hiranandani'
-                                    ? 'Order Qty'
-                                    : 'Qty',
-                                hintText: '0',
-                                keyboardType:
-                                    const TextInputType.numberWithOptions(
-                                      decimal: true,
-                                    ),
-                              ),
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: MadInput(
-                                controller: _unitController,
-                                labelText: client == 'hiranandani'
-                                    ? 'UOM'
-                                    : 'Unit',
-                                hintText: 'e.g. KG',
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-                        MadInput(
-                          controller: _rateController,
-                          labelText: client == 'hiranandani'
-                              ? 'Unit Price'
-                              : 'Rate',
-                          hintText: '0.00',
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: MadButton(
-                        text: 'Cancel',
-                        variant: ButtonVariant.outline,
-                        onPressed: _saving
-                            ? null
-                            : () => Navigator.of(context).pop(false),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: MadButton(
-                        text: _saving ? 'Saving...' : 'Add Item',
-                        icon: LucideIcons.plus,
-                        disabled: _saving,
-                        onPressed: _save,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _BOQPageState extends State<BOQPage> {
   static const String _lodhaFormat = 'lodha';
   static const String _hiranandaniFormat = 'hiranandani';
+  static const String _rustomjeeFormat = 'rustomjee';
+  static const List<int> _pageSizes = [10, 20, 30, 100, 200, 500];
 
   bool _isLoading = true;
   String? _error;
   List<BOQItem> _items = [];
   String _searchQuery = '';
   int _currentPage = 1;
-  final int _itemsPerPage = 10;
+  int _itemsPerPage = 10;
+  Map<String, num> _installationUsage = {};
   final _searchController = TextEditingController();
   final Set<String> _selectedIds = {};
   bool _bulkDeleting = false;
@@ -488,6 +271,8 @@ class _BOQPageState extends State<BOQPage> {
         return 'Lodha Format';
       case _hiranandaniFormat:
         return 'Hiranandani Format';
+      case _rustomjeeFormat:
+        return 'Rustomjee Format';
       default:
         return '';
     }
@@ -519,35 +304,25 @@ class _BOQPageState extends State<BOQPage> {
     }
   }
 
-  bool _matchesActiveClient(BOQItem item) {
-    final client = item.client?.trim().toLowerCase() ?? '';
-    if (client.isNotEmpty && client == _activeClient) return true;
-    if (_activeClient.isEmpty) return true;
-
-    final code = (item.code ?? item.itemNo ?? item.itemCode ?? '').trim();
-    final hasHsn = (item.hsn ?? '').trim().isNotEmpty;
-    final hasSac = (item.sacCode ?? '').trim().isNotEmpty;
-
-    if (_activeClient == _lodhaFormat) {
-      if (hasHsn) return true;
-      if (RegExp(r'^\d+(\.\d+){1,3}$').hasMatch(code)) return true;
-      return false;
-    }
-
-    if (_activeClient == _hiranandaniFormat) {
-      if (hasSac) return true;
-      if (RegExp(r'^\(\d+\)$').hasMatch(code)) return true;
-      return false;
-    }
-
-    return true;
-  }
-
   bool get _canImportPdf =>
       _currentProjectId.isNotEmpty && _activeClient.isNotEmpty;
 
   String get _currentProjectId {
     return context.appProject.selectedProjectId ?? '';
+  }
+
+  Future<void> _loadInstallationUsage(String projectId) async {
+    final result = await ApiClient.getJson(
+      '/api/installation/project/$projectId',
+    );
+    if (!mounted) return;
+    setState(() {
+      _installationUsage = result['success'] == true
+          ? buildInstallationUsage(
+              extractList(result['data'], ['installations']),
+            )
+          : {};
+    });
   }
 
   Future<void> _loadBOQItems() async {
@@ -570,6 +345,7 @@ class _BOQPageState extends State<BOQPage> {
       return;
     }
 
+    _loadInstallationUsage(projectId);
     try {
       final result = await ApiClient.getBOQsByProject(projectId);
       Map<String, dynamic> samplesResult = const <String, dynamic>{
@@ -616,7 +392,9 @@ class _BOQPageState extends State<BOQPage> {
           _projectSamples = [];
           _isLoading = false;
           _loadingProjectSamples = false;
-          _error = result['error']?.toString() ?? 'Failed to load BOQ items';
+          _error = result['status'] == 404
+              ? null
+              : result['error']?.toString() ?? 'Failed to load BOQ items';
         });
       }
     } catch (e) {
@@ -632,11 +410,15 @@ class _BOQPageState extends State<BOQPage> {
     }
   }
 
+  /// Newest first, like the web app.
   List<BOQItem> get _scopedItems {
-    final byFile = _items;
-    if (_activeClient.isEmpty) return byFile;
-    final matched = byFile.where(_matchesActiveClient).toList();
-    return matched.isNotEmpty ? matched : byFile;
+    final indexed = _items.asMap().entries.toList()
+      ..sort((a, b) {
+        final byDate = (b.value.createdAt?.millisecondsSinceEpoch ?? 0)
+            .compareTo(a.value.createdAt?.millisecondsSinceEpoch ?? 0);
+        return byDate != 0 ? byDate : a.key.compareTo(b.key);
+      });
+    return [for (final entry in indexed) entry.value];
   }
 
   List<BOQItem> get _filteredItems {
@@ -800,13 +582,12 @@ class _BOQPageState extends State<BOQPage> {
                         children: [
                           Text(
                             'BOQ',
-                            style: TextStyle(
-                              fontSize: responsive.value(
+                            style: AppTheme.display(
+                              size: responsive.value(
                                 mobile: 22,
                                 tablet: 26,
                                 desktop: 28,
                               ),
-                              fontWeight: FontWeight.bold,
                               color: isDark
                                   ? AppTheme.darkForeground
                                   : AppTheme.lightForeground,
@@ -876,68 +657,58 @@ class _BOQPageState extends State<BOQPage> {
               : 'Select BOQ format first')
         : _selectedFile != null
         ? (_extracting ? 'Extracting…' : _selectedFileLabel())
-        : 'No file chosen';
+        : 'Import BOQ PDF';
 
     final actions = <Widget>[
-      MadButton(
-        text: formatButtonLabel,
-        icon: _activeClient.isEmpty ? LucideIcons.plus : LucideIcons.pencil,
-        variant: _activeClient.isEmpty
-            ? ButtonVariant.primary
-            : ButtonVariant.outline,
-        disabled: !hasProjectSelected,
-        onPressed: hasProjectSelected ? _showFormatDialog : null,
-      ),
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          InkWell(
-            onTap: _canImportPdf ? _pickPdfFile : null,
-            borderRadius: BorderRadius.circular(10),
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 40),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: isDark ? AppTheme.darkBorder : AppTheme.lightBorder,
+      if (canCreate(context.appAuth.user, 'boq'))
+        MadButton(
+          text: formatButtonLabel,
+          icon: _activeClient.isEmpty ? LucideIcons.plus : LucideIcons.pencil,
+          variant: _activeClient.isEmpty
+              ? ButtonVariant.primary
+              : ButtonVariant.outline,
+          disabled: !hasProjectSelected,
+          onPressed: hasProjectSelected ? _showFormatDialog : null,
+        ),
+      if (canCreate(context.appAuth.user, 'boq'))
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            InkWell(
+              onTap: _canImportPdf ? _pickPdfFile : null,
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 40),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
                 ),
-                color: _canImportPdf
-                    ? (isDark
-                          ? AppTheme.darkMuted.withValues(alpha: 0.25)
-                          : AppTheme.lightMuted.withValues(alpha: 0.35))
-                    : (isDark
-                          ? AppTheme.darkMuted.withValues(alpha: 0.12)
-                          : AppTheme.lightMuted.withValues(alpha: 0.2)),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.max,
-                children: [
-                  if (_extracting)
-                    const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  else
-                    Icon(
-                      LucideIcons.upload,
-                      size: 16,
-                      color: _canImportPdf
-                          ? (isDark
-                                ? AppTheme.darkForeground
-                                : AppTheme.lightForeground)
-                          : (isDark
-                                ? AppTheme.darkMutedForeground
-                                : AppTheme.lightMutedForeground),
-                    ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      fileLabel,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: isDark ? AppTheme.darkBorder : AppTheme.lightBorder,
+                  ),
+                  color: _canImportPdf
+                      ? (isDark
+                            ? AppTheme.darkMuted.withValues(alpha: 0.25)
+                            : AppTheme.lightMuted.withValues(alpha: 0.35))
+                      : (isDark
+                            ? AppTheme.darkMuted.withValues(alpha: 0.12)
+                            : AppTheme.lightMuted.withValues(alpha: 0.2)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.max,
+                  children: [
+                    if (_extracting)
+                      const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    else
+                      Icon(
+                        LucideIcons.upload,
+                        size: 16,
                         color: _canImportPdf
                             ? (isDark
                                   ? AppTheme.darkForeground
@@ -946,29 +717,45 @@ class _BOQPageState extends State<BOQPage> {
                                   ? AppTheme.darkMutedForeground
                                   : AppTheme.lightMutedForeground),
                       ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        fileLabel,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: _canImportPdf
+                              ? (isDark
+                                    ? AppTheme.darkForeground
+                                    : AppTheme.lightForeground)
+                              : (isDark
+                                    ? AppTheme.darkMutedForeground
+                                    : AppTheme.lightMutedForeground),
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
-          if (_extractError != null) ...[
-            const SizedBox(height: 4),
-            Text(
-              _extractError!,
-              style: const TextStyle(fontSize: 12, color: Colors.red),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
+            if (_extractError != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                _extractError!,
+                style: const TextStyle(fontSize: 12, color: Colors.red),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
           ],
-        ],
-      ),
-      MadButton(
-        text: 'Add Item',
-        icon: LucideIcons.plus,
-        disabled: !hasProjectSelected,
-        onPressed: hasProjectSelected ? _openAddItemPage : null,
-      ),
+        ),
+      if (canCreate(context.appAuth.user, 'boq'))
+        MadButton(
+          text: 'Add Item',
+          icon: LucideIcons.plus,
+          disabled: !hasProjectSelected,
+          onPressed: hasProjectSelected ? () => _openItemForm() : null,
+        ),
       MadButton(
         text: (_isLoading || _loadingProjectSamples) ? 'Loading…' : 'Refresh',
         icon: LucideIcons.refreshCw,
@@ -976,14 +763,30 @@ class _BOQPageState extends State<BOQPage> {
         disabled: _isLoading || _loadingProjectSamples,
         onPressed: _loadBOQItems,
       ),
-      if (_hasSelection)
+      if (canEdit(context.appAuth.user, 'boq'))
         MadButton(
-          text: 'Delete Selected (${_selectedIds.length})',
-          icon: LucideIcons.trash2,
-          variant: ButtonVariant.destructive,
-          disabled: !hasProjectSelected || _bulkDeleting,
-          onPressed: _confirmDeleteSelected,
+          text: 'Bulk Edit',
+          icon: LucideIcons.pencil,
+          variant: ButtonVariant.outline,
+          disabled: _filteredItems.isEmpty,
+          onPressed: _openBulkEdit,
         ),
+      if (_selectedIds.length > 1 && canEdit(context.appAuth.user, 'boq'))
+        MadButton(
+          text: 'Merge Selected (${_selectedIds.length})',
+          icon: LucideIcons.merge,
+          variant: ButtonVariant.outline,
+          onPressed: _mergeSelected,
+        ),
+      if (_hasSelection)
+        if (canDelete(context.appAuth.user, 'boq'))
+          MadButton(
+            text: 'Delete Selected (${_selectedIds.length})',
+            icon: LucideIcons.trash2,
+            variant: ButtonVariant.destructive,
+            disabled: !hasProjectSelected || _bulkDeleting,
+            onPressed: _confirmDeleteSelected,
+          ),
     ];
 
     return MadCard(
@@ -1019,6 +822,7 @@ class _BOQPageState extends State<BOQPage> {
         final options = const [
           ('Lodha', _lodhaFormat, 'Lodha BOQ format'),
           ('Hiranandani', _hiranandaniFormat, 'Hiranandani BOQ format'),
+          ('Rustomjee', _rustomjeeFormat, 'Rustomjee table-row format'),
         ];
         return SafeArea(
           child: Padding(
@@ -1030,9 +834,8 @@ class _BOQPageState extends State<BOQPage> {
                   alignment: Alignment.centerLeft,
                   child: Text(
                     'Select BOQ Format',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
+                    style: AppTheme.display(
+                      size: 18,
                       color: isDark
                           ? AppTheme.darkForeground
                           : AppTheme.lightForeground,
@@ -1073,9 +876,8 @@ class _BOQPageState extends State<BOQPage> {
                         children: [
                           Text(
                             option.$1,
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
+                            style: AppTheme.display(
+                              size: 16,
                               color: isDark
                                   ? AppTheme.darkForeground
                                   : AppTheme.lightForeground,
@@ -1205,7 +1007,7 @@ class _BOQPageState extends State<BOQPage> {
         'quantity': quantity,
         'rate': item.rate ?? 0.0,
         'amount': item.amount ?? 0.0,
-        'floor': 'All',
+        'floor': '',
         'rate_text': item.rateText,
         'amount_text': item.amountText,
         'qty_text': item.qtyText,
@@ -1237,10 +1039,12 @@ class _BOQPageState extends State<BOQPage> {
     const unitWidth = 90.0;
     const orgQtyWidth = 110.0;
     const usedWidth = 110.0;
+    const installationWidth = 130.0;
+    const actorWidth = 130.0;
     const remainingWidth = 120.0;
     const rateWidth = 130.0;
     const amountWidth = 140.0;
-    const actionsWidth = 120.0;
+    const actionsWidth = 150.0;
     const horizontalCellPadding = 24.0;
     const tableWidth =
         checkboxWidth +
@@ -1251,6 +1055,8 @@ class _BOQPageState extends State<BOQPage> {
         unitWidth +
         orgQtyWidth +
         usedWidth +
+        installationWidth +
+        actorWidth * 2 +
         remainingWidth +
         rateWidth +
         amountWidth +
@@ -1269,9 +1075,8 @@ class _BOQPageState extends State<BOQPage> {
                 if (isMobile) ...[
                   Text(
                     'BOQ Items',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
+                    style: AppTheme.display(
+                      size: 18,
                       color: isDark
                           ? AppTheme.darkForeground
                           : AppTheme.lightForeground,
@@ -1297,9 +1102,8 @@ class _BOQPageState extends State<BOQPage> {
                       Expanded(
                         child: Text(
                           'BOQ Items',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
+                          style: AppTheme.display(
+                            size: 18,
                             color: isDark
                                 ? AppTheme.darkForeground
                                 : AppTheme.lightForeground,
@@ -1403,13 +1207,37 @@ class _BOQPageState extends State<BOQPage> {
                         },
                       ),
                     ),
-                    _buildTableTotalRow(isDark),
                   ],
                 ),
               ),
             ),
           ),
-          if (_totalPages > 1) _buildTablePagination(isDark, isMobile),
+          _buildTotals(),
+          _buildTablePagination(isDark, isMobile),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  'Show',
+                  style: TextStyle(fontSize: 13, color: context.mutedFg),
+                ),
+                const SizedBox(width: 8),
+                DropdownButton<int>(
+                  value: _itemsPerPage,
+                  items: [
+                    for (final size in _pageSizes)
+                      DropdownMenuItem(value: size, child: Text('$size')),
+                  ],
+                  onChanged: (size) => setState(() {
+                    _itemsPerPage = size ?? _itemsPerPage;
+                    _currentPage = 1;
+                  }),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -1446,11 +1274,17 @@ class _BOQPageState extends State<BOQPage> {
           ),
           _buildSizedHeaderCell('Description', 320, isDark),
           _buildSizedHeaderCell('Section', 140, isDark),
-          _buildSizedHeaderCell('Item Code', 120, isDark),
+          _buildSizedHeaderCell('Item No', 120, isDark),
           _buildSizedHeaderCell('Floor', 100, isDark),
           _buildSizedHeaderCell('Unit', 90, isDark),
           _buildSizedHeaderCell('Org Qty', 110, isDark, align: TextAlign.right),
           _buildSizedHeaderCell('Used', 110, isDark, align: TextAlign.right),
+          _buildSizedHeaderCell(
+            'Installation Used',
+            130,
+            isDark,
+            align: TextAlign.right,
+          ),
           _buildSizedHeaderCell(
             'Remaining',
             120,
@@ -1459,7 +1293,10 @@ class _BOQPageState extends State<BOQPage> {
           ),
           _buildSizedHeaderCell('Rate', 130, isDark, align: TextAlign.right),
           _buildSizedHeaderCell('Amount', 140, isDark, align: TextAlign.right),
-          _buildSizedHeaderCell('Action', 120, isDark, align: TextAlign.center),
+          const SizedBox(width: 24),
+          _buildSizedHeaderCell('Created By', 106, isDark),
+          _buildSizedHeaderCell('Updated By', 130, isDark),
+          _buildSizedHeaderCell('Action', 150, isDark, align: TextAlign.center),
         ],
       ),
     );
@@ -1506,81 +1343,104 @@ class _BOQPageState extends State<BOQPage> {
         ? item.floor!.trim()
         : '-';
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 48,
-            child: Checkbox(
-              value: _selectedIds.contains(item.id),
-              onChanged: (value) =>
-                  _toggleItemSelection(item.id, value == true),
-            ),
-          ),
-          SizedBox(
-            width: 320,
-            child: Text(
-              item.description,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontWeight: FontWeight.w500,
-                color: isDark
-                    ? AppTheme.darkForeground
-                    : AppTheme.lightForeground,
+    return InkWell(
+      onTap: () => _openDetails(item),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 48,
+              child: Checkbox(
+                value: _selectedIds.contains(item.id),
+                onChanged: (value) =>
+                    _toggleItemSelection(item.id, value == true),
               ),
             ),
-          ),
-          _buildSizedValueCell(
-            item.category.isNotEmpty ? item.category : '-',
-            140,
-          ),
-          _buildSizedValueCell(code, 120),
-          _buildSizedValueCell(floor, 100),
-          _buildSizedValueCell(item.unit.isNotEmpty ? item.unit : '-', 90),
-          _buildSizedValueCell(
-            _formatQty(breakdown['total'] ?? item.quantity),
-            110,
-            align: TextAlign.right,
-          ),
-          _buildSizedValueCell(
-            _formatQty(breakdown['used'] ?? 0),
-            110,
-            align: TextAlign.right,
-          ),
-          _buildSizedValueCell(
-            _formatQty(breakdown['remaining'] ?? 0),
-            120,
-            align: TextAlign.right,
-          ),
-          _buildSizedValueCell(rateText ?? '–', 130, align: TextAlign.right),
-          _buildSizedValueCell(amountText ?? '–', 140, align: TextAlign.right),
-          SizedBox(
-            width: 120,
-            child: Align(
-              alignment: Alignment.center,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  MadButton(
-                    icon: LucideIcons.pencil,
-                    variant: ButtonVariant.ghost,
-                    size: ButtonSize.icon,
-                    onPressed: () => _showEditItemDialog(item),
-                  ),
-                  const SizedBox(width: 8),
-                  MadButton(
-                    icon: LucideIcons.trash2,
-                    variant: ButtonVariant.destructive,
-                    size: ButtonSize.icon,
-                    onPressed: () => _showDeleteConfirmDialog(item),
-                  ),
-                ],
+            SizedBox(
+              width: 320,
+              child: Text(
+                item.description,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontWeight: FontWeight.w500,
+                  color: isDark
+                      ? AppTheme.darkForeground
+                      : AppTheme.lightForeground,
+                ),
               ),
             ),
-          ),
-        ],
+            _buildSizedValueCell(
+              item.category.isNotEmpty ? item.category : '-',
+              140,
+            ),
+            _buildSizedValueCell(code, 120),
+            _buildSizedValueCell(floor, 100),
+            _buildSizedValueCell(item.unit.isNotEmpty ? item.unit : '-', 90),
+            _buildSizedValueCell(
+              _formatQty(breakdown['total'] ?? item.quantity),
+              110,
+              align: TextAlign.right,
+            ),
+            _buildSizedValueCell(
+              _formatQty(breakdown['used'] ?? 0),
+              110,
+              align: TextAlign.right,
+            ),
+            _buildSizedValueCell(
+              qtyText(_installationUsed(item)),
+              130,
+              align: TextAlign.right,
+            ),
+            _buildSizedValueCell(
+              _formatQty(breakdown['remaining'] ?? 0),
+              120,
+              align: TextAlign.right,
+            ),
+            _buildSizedValueCell(rateText ?? '–', 130, align: TextAlign.right),
+            _buildSizedValueCell(
+              amountText ?? '–',
+              140,
+              align: TextAlign.right,
+            ),
+            const SizedBox(width: 24),
+            _buildSizedValueCell(createdByOf(item.raw), 106),
+            _buildSizedValueCell(updatedByOf(item.raw), 130),
+            SizedBox(
+              width: 150,
+              child: Align(
+                alignment: Alignment.center,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    MadButton(
+                      icon: LucideIcons.eye,
+                      variant: ButtonVariant.ghost,
+                      size: ButtonSize.icon,
+                      onPressed: () => _openDetails(item),
+                    ),
+                    if (canEdit(context.appAuth.user, 'boq'))
+                      MadButton(
+                        icon: LucideIcons.pencil,
+                        variant: ButtonVariant.ghost,
+                        size: ButtonSize.icon,
+                        onPressed: () => _openItemForm(item),
+                      ),
+                    const SizedBox(width: 8),
+                    if (canDelete(context.appAuth.user, 'boq'))
+                      MadButton(
+                        icon: LucideIcons.trash2,
+                        variant: ButtonVariant.destructive,
+                        size: ButtonSize.icon,
+                        onPressed: () => _showDeleteConfirmDialog(item),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1602,48 +1462,45 @@ class _BOQPageState extends State<BOQPage> {
     );
   }
 
-  Widget _buildTableTotalRow(bool isDark) {
-    final totalAmount = _totalAmount;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      decoration: BoxDecoration(
-        border: Border(
-          top: BorderSide(
-            color: (isDark ? Colors.white : Colors.black).withOpacity(0.12),
-          ),
-        ),
-        color: (isDark ? Colors.white : Colors.black).withOpacity(0.03),
-      ),
+  /// Total, CGST, SGST and final amount of the listed items. Kept outside the
+  /// scrolling table so it is always visible on phones.
+  Widget _buildTotals() {
+    final total = _totalAmount;
+    Widget line(String label, double value, {bool strong = false}) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          const SizedBox(width: 48),
-          SizedBox(
-            width: 320,
-            child: Text(
-              'Total',
-              style: TextStyle(
-                fontWeight: FontWeight.w600,
-                color: isDark
-                    ? AppTheme.darkForeground
-                    : AppTheme.lightForeground,
-              ),
+          Text(
+            label,
+            style: TextStyle(
+              fontWeight: strong ? FontWeight.w700 : FontWeight.w500,
+              color: context.fg,
             ),
           ),
-          const SizedBox(width: 140 + 120 + 100 + 90 + 110 + 110 + 120 + 130),
-          SizedBox(
-            width: 140,
-            child: Text(
-              Formatters.currency(totalAmount),
-              textAlign: TextAlign.right,
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                color: isDark
-                    ? AppTheme.darkForeground
-                    : AppTheme.lightForeground,
-              ),
+          Text(
+            Formatters.currency(value),
+            style: TextStyle(
+              fontSize: strong ? 16 : 14,
+              fontWeight: strong ? FontWeight.w700 : FontWeight.w600,
+              color: context.fg,
             ),
           ),
-          const SizedBox(width: 120),
+        ],
+      ),
+    );
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      decoration: BoxDecoration(
+        color: context.mutedBg.withValues(alpha: 0.35),
+        border: Border(top: BorderSide(color: context.parityBorder)),
+      ),
+      child: Column(
+        children: [
+          line('Total', total),
+          line('CGST 9%', total * 0.09),
+          line('SGST 9%', total * 0.09),
+          line('Final Amount', total * 1.18, strong: true),
         ],
       ),
     );
@@ -1781,9 +1638,8 @@ class _BOQPageState extends State<BOQPage> {
             const SizedBox(height: 24),
             Text(
               title,
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
+              style: AppTheme.display(
+                size: 18,
                 color: isDark
                     ? AppTheme.darkForeground
                     : AppTheme.lightForeground,
@@ -1805,18 +1661,20 @@ class _BOQPageState extends State<BOQPage> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  MadButton(
-                    text: 'Import PDF',
-                    icon: LucideIcons.fileUp,
-                    variant: ButtonVariant.outline,
-                    onPressed: () => _showImportDialog(),
-                  ),
+                  if (canCreate(context.appAuth.user, 'boq'))
+                    MadButton(
+                      text: 'Import PDF',
+                      icon: LucideIcons.fileUp,
+                      variant: ButtonVariant.outline,
+                      onPressed: () => _showImportDialog(),
+                    ),
                   const SizedBox(width: 12),
-                  MadButton(
-                    text: 'Add Item',
-                    icon: LucideIcons.plus,
-                    onPressed: _openAddItemPage,
-                  ),
+                  if (canCreate(context.appAuth.user, 'boq'))
+                    MadButton(
+                      text: 'Add Item',
+                      icon: LucideIcons.plus,
+                      onPressed: () => _openItemForm(),
+                    ),
                 ],
               ),
             ],
@@ -1841,9 +1699,8 @@ class _BOQPageState extends State<BOQPage> {
             const SizedBox(height: 16),
             Text(
               'Failed to load BOQ items',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
+              style: AppTheme.display(
+                size: 18,
                 color: isDark
                     ? AppTheme.darkForeground
                     : AppTheme.lightForeground,
@@ -1873,10 +1730,11 @@ class _BOQPageState extends State<BOQPage> {
 
   Future<void> _importFromExcel() async {
     try {
-      final excel = await ExcelService.importExcel();
-      if (excel == null) return;
+      final file = await FileService.pickExcelFile();
+      if (file == null) return;
 
-      final items = ExcelService.parseBOQFromExcel(excel);
+      final tables = readSheetTables(file);
+      final items = tables.isEmpty ? null : ExcelService.parseBOQRows(tables.first.$2);
       if (items == null || items.isEmpty) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1886,10 +1744,14 @@ class _BOQPageState extends State<BOQPage> {
       }
 
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Imported ${items.length} items')));
-      _loadBOQItems();
+      // Nothing is saved until it is confirmed in the preview.
+      setState(() {
+        _selectedFile = null;
+        _extractedItems = [
+          for (final item in items) {'category': '', ...item},
+        ];
+      });
+      _showPdfImportPreview(context.projectNameText);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(
@@ -1984,7 +1846,7 @@ class _BOQPageState extends State<BOQPage> {
                             Icon(
                               LucideIcons.fileText,
                               size: 32,
-                              color: const Color(0xFFEF4444),
+                              color: const Color(0xFFE15C74),
                             ),
                             const SizedBox(height: 8),
                             const Text(
@@ -2204,172 +2066,210 @@ class _BOQPageState extends State<BOQPage> {
           );
         }
 
-        return Dialog(
-          backgroundColor: isDark ? AppTheme.darkCard : Colors.white,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 900, maxHeight: 600),
-            child: Column(
-              children: [
-                // Header
-                Container(
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    border: Border(
-                      bottom: BorderSide(
-                        color: isDark
-                            ? AppTheme.darkBorder
-                            : AppTheme.lightBorder,
+        var query = '';
+        return StatefulBuilder(
+          builder: (context, setDialog) {
+            final shown = query.isEmpty
+                ? items
+                : items
+                      .where(
+                        (item) => [
+                          item['description'],
+                          item['category'],
+                          item['item_no'],
+                          item['item_code'],
+                          item['unit'],
+                        ].join(' ').toLowerCase().contains(query),
+                      )
+                      .toList();
+            return Dialog(
+              insetPadding: const EdgeInsets.all(16),
+              backgroundColor: isDark ? AppTheme.darkCard : Colors.white,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: 900,
+                  maxHeight: 700,
+                ),
+                child: Column(
+                  children: [
+                    // Header
+                    Container(
+                      padding: const EdgeInsets.all(24),
+                      decoration: BoxDecoration(
+                        border: Border(
+                          bottom: BorderSide(
+                            color: isDark
+                                ? AppTheme.darkBorder
+                                : AppTheme.lightBorder,
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text(
-                            'Import Preview',
-                            style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Import Preview',
+                                  style: AppTheme.display(
+                                    size: 20,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '${items.length} items found${projectName.isNotEmpty ? ' • Project: $projectName' : ''}',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: isDark
+                                        ? AppTheme.darkMutedForeground
+                                        : AppTheme.lightMutedForeground,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          const SizedBox(height: 4),
-                          Text(
-                            '${items.length} items found${projectName.isNotEmpty ? ' • Project: $projectName' : ''}',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: isDark
-                                  ? AppTheme.darkMutedForeground
-                                  : AppTheme.lightMutedForeground,
-                            ),
+                          IconButton(
+                            onPressed: () => Navigator.pop(context),
+                            icon: const Icon(Icons.close),
                           ),
                         ],
                       ),
-                      IconButton(
-                        onPressed: () => Navigator.pop(context),
-                        icon: const Icon(Icons.close),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                      child: TextField(
+                        decoration: const InputDecoration(
+                          hintText: 'Search parsed rows...',
+                          prefixIcon: Icon(LucideIcons.search, size: 18),
+                          isDense: true,
+                        ),
+                        onChanged: (value) =>
+                            setDialog(() => query = value.trim().toLowerCase()),
                       ),
-                    ],
-                  ),
-                ),
-                // Table
-                Expanded(
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final tableWidth =
-                          140.0 +
-                          120.0 +
-                          320.0 +
-                          90.0 +
-                          110.0 +
-                          130.0 +
-                          140.0 +
-                          24.0;
-                      return SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: SizedBox(
-                          width: tableWidth,
-                          height: constraints.maxHeight,
-                          child: Column(
-                            children: [
-                              buildPreviewHeader(),
-                              Expanded(
-                                child: items.isEmpty
-                                    ? Center(
-                                        child: Text(
-                                          'No items found.',
-                                          style: TextStyle(
-                                            color: isDark
-                                                ? AppTheme.darkMutedForeground
-                                                : AppTheme.lightMutedForeground,
-                                          ),
-                                        ),
-                                      )
-                                    : ListView.separated(
-                                        itemCount: items.take(50).length,
-                                        separatorBuilder: (context, _) =>
-                                            Divider(
-                                              height: 1,
-                                              color:
-                                                  (isDark
-                                                          ? Colors.white
-                                                          : Colors.black)
-                                                      .withValues(alpha: 0.06),
+                    ),
+                    // Table
+                    Expanded(
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final tableWidth =
+                              140.0 +
+                              120.0 +
+                              320.0 +
+                              90.0 +
+                              110.0 +
+                              130.0 +
+                              140.0 +
+                              24.0;
+                          return SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: SizedBox(
+                              width: tableWidth,
+                              height: constraints.maxHeight,
+                              child: Column(
+                                children: [
+                                  buildPreviewHeader(),
+                                  Expanded(
+                                    child: shown.isEmpty
+                                        ? Center(
+                                            child: Text(
+                                              'No items found.',
+                                              style: TextStyle(
+                                                color: isDark
+                                                    ? AppTheme
+                                                          .darkMutedForeground
+                                                    : AppTheme
+                                                          .lightMutedForeground,
+                                              ),
                                             ),
-                                        itemBuilder: (context, index) =>
-                                            buildPreviewRow(items[index]),
-                                      ),
+                                          )
+                                        : ListView.separated(
+                                            itemCount: shown.length,
+                                            separatorBuilder: (context, _) =>
+                                                Divider(
+                                                  height: 1,
+                                                  color:
+                                                      (isDark
+                                                              ? Colors.white
+                                                              : Colors.black)
+                                                          .withValues(
+                                                            alpha: 0.06,
+                                                          ),
+                                                ),
+                                            itemBuilder: (context, index) =>
+                                                buildPreviewRow(shown[index]),
+                                          ),
+                                  ),
+                                  if (items.isNotEmpty) buildTotalRow(),
+                                ],
                               ),
-                              if (items.isNotEmpty) buildTotalRow(),
-                            ],
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    // Footer
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        border: Border(
+                          top: BorderSide(
+                            color: isDark
+                                ? AppTheme.darkBorder
+                                : AppTheme.lightBorder,
                           ),
                         ),
-                      );
-                    },
-                  ),
-                ),
-                if (items.length > 50)
-                  Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: Text(
-                      'Showing first 50 of ${items.length} items',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: isDark
-                            ? AppTheme.darkMutedForeground
-                            : AppTheme.lightMutedForeground,
+                      ),
+                      child: Wrap(
+                        alignment: WrapAlignment.end,
+                        spacing: 12,
+                        runSpacing: 8,
+                        children: [
+                          MadButton(
+                            text: 'Cancel',
+                            variant: ButtonVariant.outline,
+                            onPressed: () => Navigator.pop(context),
+                          ),
+                          MadButton(
+                            text: _savingImport
+                                ? 'Replacing...'
+                                : 'Replace Existing',
+                            variant: ButtonVariant.outline,
+                            disabled: _savingImport,
+                            onPressed: () async {
+                              final ok =
+                                  _items.isEmpty ||
+                                  await confirmParity(
+                                    context,
+                                    title: 'Replace existing BOQ?',
+                                    message:
+                                        'All ${_items.length} current BOQ item(s) will be replaced by these ${items.length} row(s).',
+                                    confirmText: 'Replace',
+                                    destructive: true,
+                                  );
+                              if (!ok || !context.mounted) return;
+                              Navigator.pop(context);
+                              _savePdfImport(items, replace: true);
+                            },
+                          ),
+                          MadButton(
+                            text: _savingImport ? 'Saving...' : 'Add to BOQ',
+                            disabled: _savingImport,
+                            onPressed: () {
+                              Navigator.pop(context);
+                              _savePdfImport(items, replace: false);
+                            },
+                          ),
+                        ],
                       ),
                     ),
-                  ),
-                // Footer
-                Container(
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    border: Border(
-                      top: BorderSide(
-                        color: isDark
-                            ? AppTheme.darkBorder
-                            : AppTheme.lightBorder,
-                      ),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      MadButton(
-                        text: 'Cancel',
-                        variant: ButtonVariant.outline,
-                        onPressed: () => Navigator.pop(context),
-                      ),
-                      const SizedBox(width: 12),
-                      MadButton(
-                        text: _savingImport
-                            ? 'Replacing...'
-                            : 'Replace Existing',
-                        variant: ButtonVariant.outline,
-                        disabled: _savingImport,
-                        onPressed: () {
-                          Navigator.pop(context);
-                          _savePdfImport(items, replace: true);
-                        },
-                      ),
-                      const SizedBox(width: 12),
-                      MadButton(
-                        text: _savingImport ? 'Saving...' : 'Add to BOQ',
-                        disabled: _savingImport,
-                        onPressed: () {
-                          Navigator.pop(context);
-                          _savePdfImport(items, replace: false);
-                        },
-                      ),
-                    ],
-                  ),
+                  ],
                 ),
-              ],
-            ),
-          ),
+              ),
+            );
+          },
         );
       },
     );
@@ -2390,63 +2290,53 @@ class _BOQPageState extends State<BOQPage> {
 
     setState(() => _savingImport = true);
     try {
-      if (replace && _scopedItems.isNotEmpty) {
-        for (final item in _scopedItems) {
-          await ApiClient.deleteBOQ(item.id);
-        }
-      }
-
-      int successCount = 0;
-      for (final item in items) {
-        final result = _activeClient == _lodhaFormat
-            ? await ApiClient.createBOQLodha({
-                'project_id': projectId,
-                'description': item['description'] ?? '',
-                'section': item['category'] ?? 'General',
+      // One request for the whole file, so a failed import can never leave the
+      // old items deleted and the new ones missing.
+      final result = await ApiClient.sendForm(
+        'POST',
+        '/api/boq/bulk',
+        {
+          'project_id': projectId,
+          'project_name': context.projectNameText,
+          'mode': replace ? 'replace' : 'append',
+          'items': jsonEncode([
+            for (final item in items)
+              {
+                'id': '',
+                'boq_id': '',
+                'item_id': '',
+                'category': item['category'] ?? '',
                 'item_no': item['item_no'] ?? item['code'] ?? '',
-                'hsn': item['hsn'] ?? '',
-                'unit': item['unit'] ?? 'Nos',
-                'qty': item['quantity'] ?? 0,
-                'rate': item['rate'] ?? 0,
-                'amount': item['amount'] ?? 0,
-                'floor': item['floor'] ?? 'All',
-              })
-            : _activeClient == _hiranandaniFormat
-            ? await ApiClient.createBOQHiranandani({
-                'project_id': projectId,
+                'item_code': pickFirst([
+                  item['item_code'],
+                  item['hsn'],
+                  item['sac_code'],
+                ]),
                 'description': item['description'] ?? '',
-                'section': item['category'] ?? 'General',
-                'item_no': item['item_no'] ?? item['code'] ?? '',
-                'sac_code': item['sac_code'] ?? '',
-                'uom': item['unit'] ?? 'Nos',
-                'order_qty': item['quantity'] ?? 0,
-                'unit_price': item['rate'] ?? 0,
-                'value': item['amount'] ?? 0,
-                'floor': item['floor'] ?? 'All',
-              })
-            : await ApiClient.createBOQ({
-                'project_id': projectId,
-                'item_code': item['item_code'] ?? '',
-                'description': item['description'] ?? '',
-                'category': item['category'] ?? 'General',
-                'floor': item['floor'] ?? 'All',
-                'quantity': (item['quantity'] ?? 0).toString(),
-                'unit': item['unit'] ?? 'Nos',
-                'rate': (item['rate'] ?? 0).toString(),
-                'amount': (item['amount'] ?? 0).toString(),
-              });
-        if (result['success'] == true) {
-          successCount++;
-        }
+                'floor': item['floor'] ?? '',
+                'unit': item['unit'] ?? '',
+                'quantity': toNum(item['quantity']),
+                'rate': toNum(item['rate']),
+                'amount': toNum(item['amount']),
+              },
+          ]),
+          ...context.auditFields,
+        },
+        files: {
+          if (_selectedFile != null) 'boq_file': [_selectedFile!],
+        },
+        timeout: const Duration(minutes: 3),
+      );
+      if (!mounted) return;
+      if (result['success'] != true) {
+        throw Exception(apiError(result, 'Unable to add BOQ items.'));
       }
 
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            'Successfully imported $successCount of ${items.length} items',
-          ),
+          content: Text('Added ${items.length} BOQ row(s).'),
           backgroundColor: Colors.green,
         ),
       );
@@ -2471,198 +2361,58 @@ class _BOQPageState extends State<BOQPage> {
     }
   }
 
-  Future<void> _openAddItemPage() async {
-    final projectId = _currentProjectId;
-    if (projectId.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select a project first')),
-      );
-      return;
-    }
-
-    final added = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) =>
-            _AddBOQItemPage(projectId: projectId, activeClient: _activeClient),
-      ),
+  Future<void> _openItemForm([BOQItem? item]) async {
+    final saved = await showBoqItemForm(context, item: item);
+    if (!saved || !mounted) return;
+    paritySnack(
+      context,
+      item == null ? 'BOQ item added.' : 'BOQ item updated.',
     );
-
-    if (added == true && mounted) {
-      _loadBOQItems();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('BOQ item added successfully')),
-      );
-    }
+    _loadBOQItems();
   }
 
-  void _showEditItemDialog(BOQItem item) {
-    final itemCodeController = TextEditingController(
-      text: item.itemCode ?? item.hsn ?? item.sacCode ?? item.code ?? '',
+  Future<void> _openBulkEdit() async {
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => BoqBulkEditPage(items: _filteredItems)),
     );
-    final descriptionController = TextEditingController(text: item.description);
-    final categoryController = TextEditingController(text: item.category);
-    final quantityController = TextEditingController(
-      text: item.quantity.toString(),
+    if (changed == true && mounted) _loadBOQItems();
+  }
+
+  Future<void> _mergeSelected() async {
+    final message = await showBoqMergeSheet(
+      context,
+      _items.where((item) => _selectedIds.contains(item.id)).toList(),
     );
-    final unitController = TextEditingController(text: item.unit);
-    final rateController = TextEditingController(
-      text: item.rate?.toString() ?? '',
+    if (message == null || !mounted) return;
+    paritySnack(context, message);
+    setState(_selectedIds.clear);
+    _loadBOQItems();
+  }
+
+  num _installationUsed(BOQItem item) {
+    final used = installationUsedFor(
+      _installationUsage,
+      boqId: item.id,
+      itemNo: boqItemNo(item),
+      itemCode: boqItemCode(item),
     );
-    final floorController = TextEditingController(text: item.floor ?? '');
-    final client = _activeClient;
+    return used != 0
+        ? used
+        : toNum(
+            item.raw['installation_used_quantity'] ??
+                item.raw['installation_used'],
+          );
+  }
 
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(
-          client == _lodhaFormat
-              ? 'Edit Lodha BOQ Item'
-              : client == _hiranandaniFormat
-              ? 'Edit Hiranandani BOQ Item'
-              : 'Edit BOQ Item',
-        ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              MadInput(
-                controller: itemCodeController,
-                labelText: client == _lodhaFormat
-                    ? 'HSN/SAC Code'
-                    : client == _hiranandaniFormat
-                    ? 'SAC Code'
-                    : 'Item Code',
-                hintText: 'Enter code',
-              ),
-              const SizedBox(height: 16),
-              MadInput(
-                controller: descriptionController,
-                labelText: client == _hiranandaniFormat
-                    ? 'Service Description'
-                    : 'Item Description',
-                hintText: 'Enter description',
-              ),
-              const SizedBox(height: 16),
-              MadInput(
-                controller: categoryController,
-                labelText: 'Section',
-                hintText: 'Enter section',
-              ),
-              const SizedBox(height: 16),
-              MadInput(
-                controller: floorController,
-                labelText: 'Floor',
-                hintText: 'Enter floor',
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: MadInput(
-                      controller: quantityController,
-                      labelText: client == _hiranandaniFormat
-                          ? 'Order Qty'
-                          : 'Qty',
-                      hintText: '0',
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: MadInput(
-                      controller: unitController,
-                      labelText: client == _hiranandaniFormat ? 'UOM' : 'Unit',
-                      hintText: 'e.g. KG',
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: MadInput(
-                      controller: rateController,
-                      labelText: client == _hiranandaniFormat
-                          ? 'Unit Price'
-                          : 'Rate',
-                      hintText: '0.00',
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              final quantity = double.tryParse(quantityController.text) ?? 0;
-              final rate = double.tryParse(rateController.text) ?? 0;
-              final amount = quantity * rate;
-
-              final data = {
-                'project_id': item.projectId ?? _currentProjectId,
-                'item_code': itemCodeController.text,
-                'description': descriptionController.text,
-                'category': categoryController.text,
-                'floor': floorController.text,
-                'quantity': quantity.toString(),
-                'unit': unitController.text,
-                'rate': rate.toString(),
-                'amount': amount.toString(),
-              };
-
-              Navigator.pop(dialogContext);
-
-              final result = client == _lodhaFormat
-                  ? await ApiClient.updateBOQ(item.id, {
-                      ...data,
-                      'section': data['category'],
-                      'item_no': itemCodeController.text,
-                      'hsn': itemCodeController.text,
-                      'qty': data['quantity'],
-                    })
-                  : client == _hiranandaniFormat
-                  ? await ApiClient.updateBOQ(item.id, {
-                      ...data,
-                      'section': data['category'],
-                      'item_no': itemCodeController.text,
-                      'sac_code': itemCodeController.text,
-                      'order_qty': data['quantity'],
-                      'uom': data['unit'],
-                      'unit_price': data['rate'],
-                      'value': data['amount'],
-                    })
-                  : await ApiClient.updateBOQ(item.id, data);
-              if (!mounted) return;
-
-              if (result['success'] == true) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('BOQ item updated successfully'),
-                  ),
-                );
-                _loadBOQItems();
-              } else {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      ErrorHandler.getMessage(
-                        result['error'] ?? 'Failed to update item',
-                      ),
-                    ),
-                  ),
-                );
-              }
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
+  void _openDetails(BOQItem item) {
+    final breakdown = _boqQuantityBreakdown(item);
+    showBoqDetails(
+      context,
+      item,
+      _items,
+      used: breakdown['used'] ?? 0,
+      remaining: breakdown['remaining'] ?? 0,
+      installationUsed: _installationUsed(item),
     );
   }
 

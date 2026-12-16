@@ -345,9 +345,8 @@ class _VendorViewPricePageState extends State<VendorViewPricePage> {
                 const SizedBox(height: 12),
                 Text(
                   'View Price',
-                  style: TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.w800,
+                  style: AppTheme.display(
+                    size: 28,
                     color: isDark ? AppTheme.darkForeground : AppTheme.lightForeground,
                   ),
                 ),
@@ -364,7 +363,7 @@ class _VendorViewPricePageState extends State<VendorViewPricePage> {
                     padding: const EdgeInsets.only(bottom: 12),
                     child: Text(
                       _error!,
-                      style: const TextStyle(color: Color(0xFFDC2626)),
+                      style: const TextStyle(color: Color(0xFFC43F58)),
                     ),
                   ),
                 Expanded(

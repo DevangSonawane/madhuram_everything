@@ -156,14 +156,10 @@ class _MadSelectState<T> extends State<MadSelect<T>> {
       children: [
         if (widget.labelText != null) ...[
           Text(
-            widget.labelText!,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
-              color: isDark ? AppTheme.darkForeground : AppTheme.lightForeground,
-            ),
+            widget.labelText!.toUpperCase(),
+            style: AppTheme.label(isDark),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
         ],
         CompositedTransformTarget(
           link: _layerLink,
@@ -171,16 +167,16 @@ class _MadSelectState<T> extends State<MadSelect<T>> {
             onTap: _toggleDropdown,
             child: Container(
               width: widget.width,
-              height: 40,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
+              height: 44,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
               decoration: BoxDecoration(
-                color: (isDark ? AppTheme.darkMuted : AppTheme.lightMuted).withOpacity(0.5),
+                color: isDark ? AppTheme.darkCard : AppTheme.lightCard,
                 borderRadius: BorderRadius.circular(8),
                 border: widget.errorText != null
                     ? Border.all(color: AppTheme.lightDestructive)
                     : _isOpen
-                        ? Border.all(color: AppTheme.primaryColor.withOpacity(0.5))
-                        : null,
+                        ? Border.all(color: AppTheme.brand400)
+                        : Border.all(color: isDark ? AppTheme.darkBorder : AppTheme.lightBorder),
               ),
               child: Row(
                 children: [
@@ -420,14 +416,10 @@ class MadMultiSelect<T> extends StatelessWidget {
       children: [
         if (labelText != null) ...[
           Text(
-            labelText!,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
-              color: isDark ? AppTheme.darkForeground : AppTheme.lightForeground,
-            ),
+            labelText!.toUpperCase(),
+            style: AppTheme.label(isDark),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
         ],
         Wrap(
           spacing: 8,

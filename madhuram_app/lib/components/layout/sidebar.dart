@@ -5,8 +5,9 @@ import '../../theme/app_theme.dart';
 import '../../providers/legacy_session_providers.dart';
 import '../../ui/menu_items.dart';
 import '../../utils/responsive.dart';
+import 'app_header.dart' show signOut;
 
-/// Sidebar matching React's Sidebar.jsx - Responsive version
+/// Dark navigation panel, same look as the web's Sidebar.jsx.
 class AppSidebar extends ConsumerWidget {
   final bool isCollapsed;
   final VoidCallback? onToggle;
@@ -25,276 +26,223 @@ class AppSidebar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final responsive = Responsive(context);
-
-    // In drawer mode (mobile/tablet), always show full sidebar
-    final isInDrawer = !responsive.isDesktop;
-    final effectiveCollapsed = isInDrawer ? false : isCollapsed;
-
-    final user = ref.watch(authSessionProvider).user;
-    final categories = getMenuCategories(user: user);
+    final isInDrawer = !Responsive(context).isDesktop;
+    final collapsed = isInDrawer ? false : isCollapsed;
+    final auth = ref.watch(authSessionProvider);
+    final categories = getMenuCategories(user: auth.user);
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 300),
-      width: effectiveCollapsed ? 80 : (isInDrawer ? double.infinity : 288),
+      width: collapsed ? 80 : (isInDrawer ? double.infinity : 280),
       height: double.infinity,
-      decoration: BoxDecoration(
-        color:
-            isDark ? AppTheme.sidebarDarkBackground : AppTheme.sidebarBackground,
-        border: isInDrawer
-            ? null
-            : Border(
-                right: BorderSide(
-                  color: (isDark ? Colors.white : Colors.black).withOpacity(0.1),
-                ),
-              ),
-        boxShadow: isInDrawer
-            ? null
-            : [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.1),
-                  blurRadius: 20,
-                  offset: const Offset(0, 0),
-                ),
-              ],
-      ),
+      color: AppTheme.sidebarBackground,
       child: SafeArea(
         child: Column(
           children: [
-            // Header with logo
-            _buildHeader(context, isDark, effectiveCollapsed, responsive),
-
-            // Menu items
+            _header(collapsed),
             Expanded(
-              child: SingleChildScrollView(
-                padding: EdgeInsets.symmetric(
-                  horizontal: responsive.value(
-                    mobile: 8,
-                    tablet: 10,
-                    desktop: 12,
-                  ),
-                  vertical: responsive.value(
-                    mobile: 12,
-                    tablet: 14,
-                    desktop: 16,
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (final category in categories) ...[
-                      if (!effectiveCollapsed) ...[
-                        Padding(
-                          padding: EdgeInsets.fromLTRB(
-                            responsive.value(
-                              mobile: 12,
-                              tablet: 14,
-                              desktop: 16,
-                            ),
-                            responsive.value(
-                              mobile: 12,
-                              tablet: 14,
-                              desktop: 16,
-                            ),
-                            responsive.value(
-                              mobile: 12,
-                              tablet: 14,
-                              desktop: 16,
-                            ),
-                            responsive.value(
-                              mobile: 6,
-                              tablet: 7,
-                              desktop: 8,
-                            ),
-                          ),
-                          child: Text(
-                            category.name.toUpperCase(),
-                            style: TextStyle(
-                              fontSize: responsive.value(
-                                mobile: 9,
-                                tablet: 9,
-                                desktop: 10,
-                              ),
-                              fontWeight: FontWeight.bold,
-                              color:
-                                  (isDark
-                                          ? AppTheme.darkForeground
-                                          : AppTheme.lightForeground)
-                                      .withOpacity(0.4),
-                              letterSpacing: 1.5,
-                            ),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+                children: [
+                  for (final category in categories) ...[
+                    if (collapsed)
+                      const SizedBox(height: 16)
+                    else
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 20, 12, 8),
+                        child: Text(
+                          category.name.toUpperCase(),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: 0.55,
+                            color: Color(0xFF6F76A0),
                           ),
                         ),
-                      ] else
-                        SizedBox(
-                          height: responsive.value(
-                            mobile: 12,
-                            tablet: 14,
-                            desktop: 16,
-                          ),
-                        ),
-                      for (final item in category.items)
-                        _buildMenuItem(
-                          context,
-                          item,
-                          isDark,
-                          effectiveCollapsed,
-                          responsive,
-                        ),
-                    ],
+                      ),
+                    for (final item in category.items)
+                      _SidebarLink(
+                        icon: item.icon,
+                        title: item.title,
+                        active: currentRoute == item.route,
+                        collapsed: collapsed,
+                        onTap: () => onNavigate?.call(item.route, item.title),
+                      ),
                   ],
-                ),
+                ],
               ),
             ),
+            _footer(context, auth, collapsed),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildHeader(
-    BuildContext context,
-    bool isDark,
-    bool collapsed,
-    Responsive responsive,
-  ) {
-    return Container(
-      height: responsive.value(mobile: 64, tablet: 72, desktop: 80),
-      padding: EdgeInsets.symmetric(
-        horizontal: collapsed
-            ? 8
-            : responsive.value(mobile: 16, tablet: 20, desktop: 24),
-      ),
-      child: Row(
-        mainAxisAlignment: collapsed
-            ? MainAxisAlignment.center
-            : MainAxisAlignment.start,
-        children: [
-          Container(
-            width: responsive.value(mobile: 32, tablet: 34, desktop: 36),
-            height: responsive.value(mobile: 32, tablet: 34, desktop: 36),
-            decoration: BoxDecoration(
-              color: AppTheme.primaryColor,
-              borderRadius: BorderRadius.circular(8),
-              boxShadow: [
-                BoxShadow(
-                  color: AppTheme.primaryColor.withOpacity(0.2),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
+  Widget _header(bool collapsed) => Padding(
+    padding: const EdgeInsets.all(16),
+    child: Row(
+      mainAxisAlignment: collapsed ? MainAxisAlignment.center : MainAxisAlignment.start,
+      children: [
+        const BrandMark(),
+        if (!collapsed) ...[
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Madhuram', style: AppTheme.display(size: 17, color: Colors.white)),
+                const Text(
+                  'Project & Vendor OS',
+                  style: TextStyle(fontSize: 11, color: Color(0xFF6F76A0)),
                 ),
               ],
             ),
-            child: Icon(
-              LucideIcons.package2,
-              color: Colors.white,
-              size: responsive.value(mobile: 18, tablet: 19, desktop: 20),
-            ),
           ),
-          if (!collapsed) ...[
-            const SizedBox(width: 12),
-            Text(
-              'Madhuram',
-              style: TextStyle(
-                fontSize: responsive.value(mobile: 18, tablet: 19, desktop: 20),
-                fontWeight: FontWeight.bold,
-                color: isDark
-                    ? AppTheme.darkForeground
-                    : AppTheme.lightForeground,
-                letterSpacing: -0.5,
+        ],
+      ],
+    ),
+  );
+
+  Widget _footer(BuildContext context, AuthSessionView auth, bool collapsed) {
+    final name = auth.userName ?? 'User';
+    final initials = name
+        .split(' ')
+        .where((e) => e.isNotEmpty)
+        .take(2)
+        .map((e) => e[0])
+        .join()
+        .toUpperCase();
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: const BoxDecoration(
+        border: Border(top: BorderSide(color: Color(0x1AFFFFFF))),
+      ),
+      child: Column(
+        children: [
+          if (!collapsed)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 16,
+                    backgroundColor: AppTheme.primaryColor.withValues(alpha: 0.2),
+                    child: Text(
+                      initials.isEmpty ? 'U' : initials,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.brand300,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                            color: Colors.white,
+                          ),
+                        ),
+                        Text(
+                          auth.userRole ?? 'User',
+                          style: const TextStyle(fontSize: 11, color: Color(0xFF6F76A0)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
+          _SidebarLink(
+            icon: LucideIcons.logOut,
+            title: 'Logout',
+            collapsed: collapsed,
+            color: const Color(0xFFFDA4AF),
+            onTap: () => signOut(context),
+          ),
         ],
       ),
     );
   }
+}
 
-  Widget _buildMenuItem(
-    BuildContext context,
-    MenuItem item,
-    bool isDark,
-    bool collapsed,
-    Responsive responsive,
-  ) {
-    final isActive = currentRoute == item.route;
+/// The indigo "boxes" logo tile.
+class BrandMark extends StatelessWidget {
+  final double size;
+  const BrandMark({super.key, this.size = 36});
 
-    return Tooltip(
-      message: collapsed ? item.title : '',
-      waitDuration: const Duration(milliseconds: 500),
-      child: Container(
-        margin: EdgeInsets.only(
-          bottom: responsive.value(mobile: 2, tablet: 3, desktop: 4),
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      color: AppTheme.primaryColor,
+      borderRadius: BorderRadius.circular(8),
+      boxShadow: [
+        BoxShadow(
+          color: AppTheme.primaryColor.withValues(alpha: 0.3),
+          blurRadius: 15,
+          offset: const Offset(0, 8),
+          spreadRadius: -3,
         ),
-        child: Material(
-          color: Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-          child: InkWell(
-            onTap: () => onNavigate?.call(item.route, item.title),
-            borderRadius: BorderRadius.circular(12),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              padding: EdgeInsets.symmetric(
-                horizontal: collapsed
-                    ? 0
-                    : responsive.value(mobile: 10, tablet: 11, desktop: 12),
-                vertical: responsive.value(mobile: 10, tablet: 11, desktop: 12),
-              ),
-              decoration: BoxDecoration(
-                color: isActive ? AppTheme.primaryColor : Colors.transparent,
-                borderRadius: BorderRadius.circular(12),
-                boxShadow: isActive
-                    ? [
-                        BoxShadow(
-                          color: AppTheme.primaryColor.withOpacity(0.25),
-                          blurRadius: 12,
-                          offset: const Offset(0, 4),
-                        ),
-                      ]
-                    : null,
-              ),
+      ],
+    ),
+    child: Icon(LucideIcons.boxes, color: Colors.white, size: size / 2),
+  );
+}
+
+class _SidebarLink extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final bool active;
+  final bool collapsed;
+  final Color? color;
+  final VoidCallback onTap;
+
+  const _SidebarLink({
+    required this.icon,
+    required this.title,
+    required this.onTap,
+    this.active = false,
+    this.collapsed = false,
+    this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = color ?? (active ? Colors.white : AppTheme.ink300);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 2),
+      child: Material(
+        color: active ? AppTheme.primaryColor.withValues(alpha: 0.15) : Colors.transparent,
+        borderRadius: BorderRadius.circular(8),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(8),
+          splashColor: Colors.white.withValues(alpha: 0.06),
+          child: Tooltip(
+            message: collapsed ? title : '',
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
               child: Row(
-                mainAxisAlignment: collapsed
-                    ? MainAxisAlignment.center
-                    : MainAxisAlignment.start,
+                mainAxisAlignment: collapsed ? MainAxisAlignment.center : MainAxisAlignment.start,
                 children: [
-                  Icon(
-                    item.icon,
-                    size: responsive.value(mobile: 18, tablet: 19, desktop: 20),
-                    color: isActive
-                        ? Colors.white
-                        : (isDark
-                                  ? AppTheme.darkForeground
-                                  : AppTheme.lightForeground)
-                              .withOpacity(0.7),
-                  ),
+                  Icon(icon, size: 17, color: fg),
                   if (!collapsed) ...[
-                    SizedBox(
-                      width: responsive.value(
-                        mobile: 10,
-                        tablet: 11,
-                        desktop: 12,
-                      ),
-                    ),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        item.title,
-                        style: TextStyle(
-                          fontSize: responsive.value(
-                            mobile: 13,
-                            tablet: 13,
-                            desktop: 14,
-                          ),
-                          fontWeight: FontWeight.w500,
-                          color: isActive
-                              ? Colors.white
-                              : (isDark
-                                        ? AppTheme.darkForeground
-                                        : AppTheme.lightForeground)
-                                    .withOpacity(0.7),
-                        ),
+                        title,
                         overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: fg),
                       ),
                     ),
                   ],
@@ -306,7 +254,6 @@ class AppSidebar extends ConsumerWidget {
       ),
     );
   }
-
 }
 
 /// Toggle button for sidebar

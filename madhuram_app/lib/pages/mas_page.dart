@@ -95,9 +95,8 @@ class _MASPageFullState extends ConsumerState<MASPageFull> {
                   children: [
                     Text(
                       'Material Approval Sheet',
-                      style: TextStyle(
-                        fontSize: responsive.value(mobile: 22, tablet: 26, desktop: 28),
-                        fontWeight: FontWeight.bold,
+                      style: AppTheme.display(
+                        size: responsive.value(mobile: 22, tablet: 26, desktop: 28),
                         color: isDark ? AppTheme.darkForeground : AppTheme.lightForeground,
                       ),
                     ),

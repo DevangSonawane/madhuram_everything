@@ -1,0 +1,119 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * {
+    @apply border-canvas-200;
+  }
+  html {
+    @apply antialiased;
+  }
+  body {
+    @apply bg-canvas-50 text-ink-900 font-sans;
+    font-feature-settings: 'ss01' on, 'cv01' on;
+  }
+  h1, h2, h3, h4 {
+    @apply font-display text-ink-950 tracking-tight;
+  }
+  ::selection {
+    @apply bg-brand-200 text-ink-950;
+  }
+}
+
+@layer components {
+  .num {
+    @apply font-mono tabular-nums;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg text-sm font-semibold transition-all duration-150 disabled:opacity-40 disabled:pointer-events-none whitespace-nowrap;
+  }
+  .btn-primary {
+    @apply btn bg-brand-500 text-white px-4 py-2.5 hover:bg-brand-600 shadow-sm shadow-brand-500/20 active:scale-[0.98];
+  }
+  .btn-secondary {
+    @apply btn bg-white text-ink-800 px-4 py-2.5 border border-canvas-200 hover:bg-canvas-100 active:scale-[0.98];
+  }
+  .btn-ghost {
+    @apply btn text-ink-600 px-3 py-2 hover:bg-canvas-100;
+  }
+  .btn-danger {
+    @apply btn bg-rose-500 text-white px-4 py-2 hover:bg-rose-600 active:scale-[0.98];
+  }
+  .btn-sm {
+    @apply px-3 py-1.5 text-xs;
+  }
+
+  .card {
+    @apply min-w-0 bg-white rounded-xl border border-canvas-200 shadow-card;
+  }
+
+  .input {
+    @apply min-w-0 max-w-full w-full rounded-lg border border-canvas-200 bg-white px-3.5 py-2.5 text-sm text-ink-900 placeholder:text-ink-500/60 outline-none transition-all focus:border-brand-400 focus:ring-4 focus:ring-brand-100;
+  }
+
+  .label {
+    @apply block text-xs font-semibold uppercase tracking-wide text-ink-500 mb-1.5;
+  }
+
+  .badge {
+    @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold;
+  }
+
+  .sidebar-link {
+    @apply flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-ink-300 transition-colors hover:bg-white/[0.06] hover:text-white;
+  }
+  .sidebar-link.active {
+    @apply bg-brand-500/15 text-white;
+  }
+
+  .scrollbar-hidden {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .scrollbar-hidden::-webkit-scrollbar {
+    display: none;
+  }
+
+  .table-wrap {
+    @apply min-w-0 max-w-full overflow-x-auto rounded-xl border border-canvas-200;
+  }
+  table {
+    @apply w-full text-sm;
+  }
+  thead th {
+    @apply bg-canvas-100/70 text-left text-xs font-semibold uppercase tracking-wide text-ink-500 px-4 py-3 whitespace-nowrap;
+  }
+  tbody td {
+    @apply px-4 py-3.5 border-t border-canvas-200 text-ink-800 align-top;
+  }
+  tbody tr:hover {
+    @apply bg-canvas-50;
+  }
+}
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-fade-up {
+  animation: fade-up 0.35s ease-out both;
+}
+
+/* Keep nested form and table panels within the available content width. */
+.app-content .grid > * {
+  min-width: 0;
+}
+
+@media (max-width: 639px) {
+  .btn {
+    min-height: 44px;
+    max-width: 100%;
+    white-space: normal;
+  }
+
+  .input {
+    font-size: 16px;
+  }
+}

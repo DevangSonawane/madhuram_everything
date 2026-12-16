@@ -1,14 +1,17 @@
+import '../components/parity/project_form_sheet.dart';
 import 'dart:io';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import '../utils/access_control.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:http/http.dart' as http;
 import '../theme/app_theme.dart';
 import '../services/api_client.dart';
 import '../services/auth_storage.dart';
 import '../services/file_service.dart';
-import '../services/work_order_extractor.dart';
+import '../components/layout/main_layout.dart';
 import '../components/ui/components.dart';
 import '../utils/app_navigation.dart';
 import '../utils/responsive.dart';
@@ -29,6 +32,7 @@ class _ProjectSelectionPageState extends ConsumerState<ProjectSelectionPage> {
   bool _isLoading = false;
   String? _error;
   List<Project> _projects = [];
+  final _search = TextEditingController();
   bool _redirectingToLogin = false;
 
   @override
@@ -39,6 +43,7 @@ class _ProjectSelectionPageState extends ConsumerState<ProjectSelectionPage> {
 
   @override
   void dispose() {
+    _search.dispose();
     super.dispose();
   }
 
@@ -178,7 +183,9 @@ class _ProjectSelectionPageState extends ConsumerState<ProjectSelectionPage> {
   List<Project> get _filteredProjects {
     var list = _projects;
     final normalizedRole = (_currentUserRole ?? '').toLowerCase();
-    final canViewAllProjects = normalizedRole == 'admin';
+    final canViewAllProjects = normalizedRole == 'admin' ||
+        normalizedRole == 'super_admin' ||
+        normalizedRole == 'site_admin';
     final assignedProjectIds = _resolveAssignedProjectIds(
       _currentUserProjectList,
     );
@@ -206,6 +213,10 @@ class _ProjectSelectionPageState extends ConsumerState<ProjectSelectionPage> {
           return projectKeys.any(assignedProjectIds.contains);
         }).toList();
       }
+    }
+    final q = _search.text.trim().toLowerCase();
+    if (q.isNotEmpty) {
+      list = list.where((p) => '${p.name} ${p.client ?? ''}'.toLowerCase().contains(q)).toList();
     }
     return list;
   }
@@ -236,23 +247,11 @@ class _ProjectSelectionPageState extends ConsumerState<ProjectSelectionPage> {
         auth.user?['assignedProjectIds'] ??
         auth.user?['project_ids'];
 
-    final mainContent = _buildMainContent(context, auth, isDark, responsive);
-    final showModuleSidebar = responsive.isDesktop;
-
-    return Scaffold(
-      backgroundColor: isDark
-          ? AppTheme.darkBackground
-          : AppTheme.lightBackground,
-      body: SafeArea(
-        child: showModuleSidebar
-            ? Row(
-                children: [
-                  _buildModuleSidebar(context, isDark, responsive),
-                  Expanded(child: mainContent),
-                ],
-              )
-            : mainContent,
-      ),
+    return ProtectedRoute(
+      title: 'Projects',
+      route: '/projects',
+      requireProject: false,
+      child: _buildMainContent(context, auth, isDark, responsive),
     );
   }
 
@@ -263,203 +262,62 @@ class _ProjectSelectionPageState extends ConsumerState<ProjectSelectionPage> {
     Responsive responsive,
   ) {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Header
-        Container(
-          padding: EdgeInsets.all(
-            responsive.value(mobile: 16, tablet: 20, desktop: 24),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (responsive.isMobile || responsive.screenWidth < 420)
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: responsive.value(
-                            mobile: 36,
-                            tablet: 38,
-                            desktop: 40,
-                          ),
-                          height: responsive.value(
-                            mobile: 36,
-                            tablet: 38,
-                            desktop: 40,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppTheme.primaryColor,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Icon(
-                            LucideIcons.package2,
-                            color: Colors.white,
-                            size: responsive.value(
-                              mobile: 20,
-                              tablet: 22,
-                              desktop: 24,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Text(
-                          'Madhuram',
-                          style: TextStyle(
-                            fontSize: responsive.value(
-                              mobile: 20,
-                              tablet: 22,
-                              desktop: 24,
-                            ),
-                            fontWeight: FontWeight.bold,
-                            color: isDark
-                                ? AppTheme.darkForeground
-                                : AppTheme.lightForeground,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Center(
-                      child: Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        alignment: WrapAlignment.center,
-                        runAlignment: WrapAlignment.center,
-                        children: [
-                          MadButton(
-                            icon: LucideIcons.plus,
-                            text: null,
-                            onPressed: () => _showCreateProjectDialog(),
-                            size: ButtonSize.icon,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                )
-              else
-                Row(
-                  children: [
-                    Container(
-                      width: responsive.value(
-                        mobile: 36,
-                        tablet: 38,
-                        desktop: 40,
-                      ),
-                      height: responsive.value(
-                        mobile: 36,
-                        tablet: 38,
-                        desktop: 40,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppTheme.primaryColor,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Icon(
-                        LucideIcons.package2,
-                        color: Colors.white,
-                        size: responsive.value(
-                          mobile: 20,
-                          tablet: 22,
-                          desktop: 24,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Text(
-                      'Madhuram',
-                      style: TextStyle(
-                        fontSize: responsive.value(
-                          mobile: 20,
-                          tablet: 22,
-                          desktop: 24,
-                        ),
-                        fontWeight: FontWeight.bold,
-                        color: isDark
-                            ? AppTheme.darkForeground
-                            : AppTheme.lightForeground,
-                      ),
-                    ),
-                    const Spacer(),
-                    Row(
-                      children: [
-                        MadButton(
-                          icon: LucideIcons.plus,
-                          text: 'New Project',
-                          onPressed: () => _showCreateProjectDialog(),
-                          size: ButtonSize.md,
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              SizedBox(
-                height: responsive.value(
-                  mobile: 24,
-                  tablet: 28,
-                  desktop: 32,
-                ),
-              ),
-              Text(
-                'Welcome, ${auth.userName ?? 'User'}',
-                style: TextStyle(
-                  fontSize: responsive.value(
-                    mobile: 24,
-                    tablet: 28,
-                    desktop: 32,
-                  ),
-                  fontWeight: FontWeight.bold,
-                  color: isDark
-                      ? AppTheme.darkForeground
-                      : AppTheme.lightForeground,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Select a project to continue to the dashboard.',
-                style: TextStyle(
-                  fontSize: responsive.value(
-                    mobile: 14,
-                    tablet: 15,
-                    desktop: 16,
-                  ),
-                  color: isDark
-                      ? AppTheme.darkMutedForeground
-                      : AppTheme.lightMutedForeground,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Upload a work order PDF to auto-fill project details.',
-                style: TextStyle(
-                  fontSize: responsive.value(
-                    mobile: 12,
-                    tablet: 13,
-                    desktop: 13,
-                  ),
-                  color: isDark
-                      ? AppTheme.darkMutedForeground
-                      : AppTheme.lightMutedForeground,
-                  fontStyle: FontStyle.italic,
-                ),
-              ),
-            ],
+        Text(
+          'Welcome, ${auth.userName ?? 'User'}',
+          style: AppTheme.display(
+            size: responsive.value(mobile: 24, tablet: 32, desktop: 32),
+            color: isDark ? AppTheme.darkForeground : AppTheme.ink950,
           ),
         ),
-
+        const SizedBox(height: 4),
+        Text(
+          'Select a project to continue to the dashboard.',
+          style: TextStyle(fontSize: 15, color: context.mutedForeground),
+        ),
+        const SizedBox(height: 12),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            decoration: BoxDecoration(
+              color: AppTheme.brand50,
+              borderRadius: BorderRadius.circular(99),
+              border: Border.all(color: AppTheme.brand200),
+            ),
+            child: const Text(
+              'Projects Delivered: 50+',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.brand700,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        MadSearchInput(
+          controller: _search,
+          hintText: 'Search projects…',
+          onChanged: (_) => setState(() {}),
+          onClear: () => setState(() {}),
+        ),
+        if (canCreate(context.appAuth.user, 'project')) ...[
+          const SizedBox(height: 12),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: MadButton(
+              icon: LucideIcons.plus,
+              text: 'New Project',
+              onPressed: () => _openProjectForm(),
+            ),
+          ),
+        ],
+        const SizedBox(height: 16),
         Expanded(child: _buildContent(isDark, responsive, auth.isAdmin)),
       ],
     );
-  }
-
-  Widget _buildModuleSidebar(
-    BuildContext context,
-    bool isDark,
-    Responsive responsive,
-  ) {
-    return const SizedBox.shrink();
   }
 
   Widget _buildContent(bool isDark, Responsive responsive, bool isAdmin) {
@@ -491,13 +349,12 @@ class _ProjectSelectionPageState extends ConsumerState<ProjectSelectionPage> {
               const SizedBox(height: 16),
               Text(
                 'Failed to load projects',
-                style: TextStyle(
-                  fontSize: responsive.value(
+                style: AppTheme.display(
+                  size: responsive.value(
                     mobile: 16,
                     tablet: 17,
                     desktop: 18,
                   ),
-                  fontWeight: FontWeight.w600,
                   color: isDark
                       ? AppTheme.darkForeground
                       : AppTheme.lightForeground,
@@ -534,40 +391,26 @@ class _ProjectSelectionPageState extends ConsumerState<ProjectSelectionPage> {
       return _buildEmptyState(isDark, responsive, isAdmin);
     }
 
-    final crossAxisCount = responsive.value(
-      mobile: 1,
-      tablet: 2,
-      desktop: responsive.screenWidth > 1200 ? 3 : 2,
-    );
-    final spacing = responsive.value(mobile: 16.0, tablet: 20.0, desktop: 24.0);
-    // Slightly taller mobile cards to avoid vertical overflow with long metadata + action row.
-    final aspectRatio = responsive.value(
-      mobile: 1.28,
-      tablet: 1.35,
-      desktop: 1.3,
-    );
-
+    final columns = responsive.value(mobile: 1, tablet: 2, desktop: 3);
+    const gap = 20.0;
     return RefreshIndicator(
       onRefresh: _loadProjects,
-      child: GridView.builder(
-        padding: EdgeInsets.all(
-          responsive.value(mobile: 16, tablet: 20, desktop: 24),
+      child: LayoutBuilder(
+        builder: (context, box) => SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.only(bottom: 24),
+          child: Wrap(
+            spacing: gap,
+            runSpacing: gap,
+            children: [
+              for (final project in _filteredProjects)
+                SizedBox(
+                  width: (box.maxWidth - gap * (columns - 1)) / columns,
+                  child: _buildProjectCard(project, isDark, responsive, isAdmin),
+                ),
+            ],
+          ),
         ),
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: crossAxisCount,
-          crossAxisSpacing: spacing,
-          mainAxisSpacing: spacing,
-          childAspectRatio: aspectRatio,
-        ),
-        itemCount: _filteredProjects.length,
-        itemBuilder: (context, index) {
-          return _buildProjectCard(
-            _filteredProjects[index],
-            isDark,
-            responsive,
-            isAdmin,
-          );
-        },
       ),
     );
   }
@@ -578,141 +421,121 @@ class _ProjectSelectionPageState extends ConsumerState<ProjectSelectionPage> {
     Responsive responsive,
     bool isAdmin,
   ) {
-    final workOrderFile =
-        project.rawData?['work_order_file'] ??
-        project.rawData?['work_order_file_url'] ??
-        project.rawData?['workOrderFile'];
+    final user = context.appAuth.user;
+    final raw = project.rawData ?? const {};
+    final hasWorkOrder = [
+      raw['work_order_file'],
+      raw['work_order_file_url'],
+      raw['workOrderFile'],
+    ].any((v) => (v ?? '').toString().isNotEmpty);
+    final started = DateTime.tryParse(project.startDate ?? '')?.toLocal();
+    Widget iconButton(IconData icon, String tip, Color color, VoidCallback onTap) =>
+        IconButton(
+          tooltip: tip,
+          icon: Icon(icon, size: 16, color: color),
+          onPressed: onTap,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+        );
+
     return MadCard(
-      hoverable: true,
       onTap: () => _selectProject(project),
-      child: Padding(
-        padding: EdgeInsets.all(
-          responsive.value(mobile: 14, tablet: 20, desktop: 24),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(height: 2, color: AppTheme.brand400),
+          Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: Text(
-                    project.name,
-                    style: TextStyle(
-                      fontSize: responsive.value(
-                        mobile: 16,
-                        tablet: 18,
-                        desktop: 20,
-                      ),
-                      fontWeight: FontWeight.bold,
-                    ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                const SizedBox(width: 8),
                 Row(
-                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (isAdmin)
-                      IconButton(
-                        icon: Icon(
-                          LucideIcons.trash2,
-                          size: 18,
-                          color: isDark
-                              ? AppTheme.darkMutedForeground
-                              : AppTheme.lightMutedForeground,
-                        ),
-                        onPressed: () => _showDeleteProjectConfirm(project),
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(
-                          minWidth: 32,
-                          minHeight: 32,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            project.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTheme.display(
+                              color: isDark ? AppTheme.darkForeground : AppTheme.ink950,
+                            ),
+                          ),
+                          if ((project.client ?? '').isNotEmpty)
+                            Text(
+                              project.client!,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500,
+                                color: context.mutedForeground,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    StatusBadge(status: project.status ?? 'Planning'),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                _buildInfoRow(
+                  icon: LucideIcons.mapPin,
+                  value: project.location ?? 'No location specified',
+                  isDark: isDark,
+                  responsive: responsive,
+                ),
+                const SizedBox(height: 10),
+                _buildInfoRow(
+                  icon: LucideIcons.calendar,
+                  value: 'Started: ${started == null ? (project.startDate ?? '-') : DateFormat('dd/MM/yyyy').format(started)}',
+                  isDark: isDark,
+                  responsive: responsive,
+                ),
+                if (hasWorkOrder) ...[
+                  const SizedBox(height: 10),
+                  const Row(
+                    children: [
+                      Icon(LucideIcons.fileCheck2, size: 15, color: AppTheme.brand600),
+                      SizedBox(width: 8),
+                      Text(
+                        'Work order attached',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color: AppTheme.brand600,
                         ),
                       ),
-                    const SizedBox(width: 4),
-                    StatusBadge(status: project.status ?? 'Planning'),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: MadButton(
+                        text: 'Select Project',
+                        onPressed: () => _selectProject(project),
+                      ),
+                    ),
+                    if (canEdit(user, 'project')) ...[
+                      const SizedBox(width: 8),
+                      iconButton(LucideIcons.pencil, 'Edit project', context.mutedForeground,
+                          () => _openProjectForm(projectId: project.id)),
+                    ],
+                    if (isAdmin || canDelete(user, 'project'))
+                      iconButton(LucideIcons.trash2, 'Delete project', AppTheme.lightDestructive,
+                          () => _showDeleteProjectConfirm(project)),
                   ],
                 ),
               ],
             ),
-            SizedBox(
-              height: responsive.value(mobile: 4, tablet: 6, desktop: 8),
-            ),
-            Text(
-              project.client ?? '',
-              style: TextStyle(
-                fontSize: responsive.value(mobile: 12, tablet: 13, desktop: 14),
-                color: isDark
-                    ? AppTheme.darkMutedForeground
-                    : AppTheme.lightMutedForeground,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            SizedBox(
-              height: responsive.value(mobile: 8, tablet: 10, desktop: 12),
-            ),
-            const Spacer(),
-            // Project info
-            _buildInfoRow(
-              icon: LucideIcons.mapPin,
-              value: project.location ?? 'No location specified',
-              isDark: isDark,
-              responsive: responsive,
-            ),
-            SizedBox(
-              height: responsive.value(mobile: 6, tablet: 7, desktop: 8),
-            ),
-            _buildInfoRow(
-              icon: LucideIcons.calendar,
-              value: 'Started: ${project.startDate ?? 'N/A'}',
-              isDark: isDark,
-              responsive: responsive,
-            ),
-            if ((workOrderFile ?? '').toString().isNotEmpty) ...[
-              SizedBox(
-                height: responsive.value(mobile: 6, tablet: 7, desktop: 8),
-              ),
-              _buildInfoRow(
-                icon: LucideIcons.fileText,
-                value: 'Work order attached',
-                isDark: isDark,
-                responsive: responsive,
-              ),
-            ],
-            if (project.estimateValue != null) ...[
-              SizedBox(
-                height: responsive.value(mobile: 8, tablet: 10, desktop: 12),
-              ),
-              Text(
-                project.estimateValue!,
-                style: TextStyle(
-                  fontSize: responsive.value(
-                    mobile: 15,
-                    tablet: 16,
-                    desktop: 18,
-                  ),
-                  fontWeight: FontWeight.bold,
-                  color: isDark
-                      ? AppTheme.darkForeground
-                      : AppTheme.lightForeground,
-                ),
-              ),
-            ],
-            const Spacer(),
-            // Action button
-            SizedBox(
-              width: double.infinity,
-              child: MadButton(
-                text: 'Select Project',
-                size: responsive.isMobile ? ButtonSize.sm : ButtonSize.md,
-                onPressed: () => _selectProject(project),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -769,10 +592,9 @@ class _ProjectSelectionPageState extends ConsumerState<ProjectSelectionPage> {
               height: responsive.value(mobile: 16, tablet: 20, desktop: 24),
             ),
             Text(
-              'No projects yet',
-              style: TextStyle(
-                fontSize: responsive.value(mobile: 16, tablet: 17, desktop: 18),
-                fontWeight: FontWeight.w600,
+              _search.text.trim().isEmpty ? 'No projects yet' : 'No projects match your search',
+              style: AppTheme.display(
+                size: responsive.value(mobile: 16, tablet: 17, desktop: 18),
                 color: isDark
                     ? AppTheme.darkForeground
                     : AppTheme.lightForeground,
@@ -795,6 +617,15 @@ class _ProjectSelectionPageState extends ConsumerState<ProjectSelectionPage> {
         ),
       ),
     );
+  }
+
+  Future<void> _openProjectForm({String? projectId}) async {
+    final saved = await showProjectFormSheet(
+      context,
+      projectId: projectId,
+      userId: context.appAuth.user?['id']?.toString(),
+    );
+    if (saved && mounted) _loadProjects();
   }
 
   void _showDeleteProjectConfirm(Project project) {
@@ -823,353 +654,6 @@ class _ProjectSelectionPageState extends ConsumerState<ProjectSelectionPage> {
     });
   }
 
-  void _showCreateProjectDialog() {
-    final nameController = TextEditingController();
-    final clientController = TextEditingController();
-    final locationController = TextEditingController();
-    final startDateController = TextEditingController();
-    final estimateValueController = TextEditingController();
-    final woNumberController = TextEditingController();
-
-    File? workOrderFile;
-    File? masFile;
-    String? workOrderFileName;
-    String? masFileName;
-    bool extracting = false;
-    bool compressing = false;
-    String? extractError;
-    WorkOrderExtractionResult? extracted;
-
-    void Function(void Function())? dialogSetState;
-    MadFormDialog.show(
-      context: context,
-      title: 'Create New Project',
-      maxWidth: 520,
-      content: StatefulBuilder(
-        builder: (context, setDialogState) {
-          dialogSetState = setDialogState;
-          return SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                MadInput(
-                  controller: nameController,
-                  labelText: 'Project Name',
-                  hintText: 'Enter project name',
-                ),
-                const SizedBox(height: 16),
-                MadInput(
-                  controller: clientController,
-                  labelText: 'Client Name',
-                  hintText: 'Enter client name',
-                ),
-                const SizedBox(height: 16),
-                MadInput(
-                  controller: locationController,
-                  labelText: 'Location',
-                  hintText: 'Enter location',
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: MadInput(
-                        controller: startDateController,
-                        labelText: 'Start Date',
-                        hintText: 'YYYY-MM-DD',
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: MadInput(
-                        controller: estimateValueController,
-                        labelText: 'Estimate Value',
-                        hintText: '₹',
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                MadInput(
-                  controller: woNumberController,
-                  labelText: 'WO Number',
-                  hintText: 'Work order number',
-                ),
-                const SizedBox(height: 20),
-                const Text(
-                  'Work Order File (PDF)',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    MadButton(
-                      icon: LucideIcons.upload,
-                      text: workOrderFileName ?? 'Choose PDF',
-                      variant: ButtonVariant.outline,
-                      size: ButtonSize.sm,
-                      onPressed: () async {
-                        final file = await FileService.pickFileWithSource(
-                          context: context,
-                          allowedExtensions: ['pdf', 'csv', 'xlsx', 'xls'],
-                        );
-                        if (file != null) {
-                          workOrderFile = file;
-                          workOrderFileName = file.path
-                              .split(RegExp(r'[/\\]'))
-                              .last;
-                          extractError = null;
-                          if (workOrderFileName!.toLowerCase().endsWith(
-                            '.pdf',
-                          )) {
-                            extracting = true;
-                            setDialogState(() {});
-                            final res =
-                                await WorkOrderExtractor.extractFromFile(
-                                  workOrderFile!,
-                                );
-                            extracting = false;
-                            if (res.success) {
-                              extracted = res;
-                              if (nameController.text.trim().isEmpty &&
-                                  res.projectName.isNotEmpty) {
-                                nameController.text = res.projectName;
-                              }
-                              if (clientController.text.trim().isEmpty &&
-                                  res.clientName.isNotEmpty) {
-                                clientController.text = res.clientName;
-                              }
-                              if (locationController.text.trim().isEmpty &&
-                                  res.location.isNotEmpty) {
-                                locationController.text = res.location;
-                              }
-                              if (startDateController.text.trim().isEmpty &&
-                                  res.startDate.isNotEmpty) {
-                                startDateController.text = res.startDate;
-                              }
-                              if (estimateValueController.text.trim().isEmpty &&
-                                  res.estimateValue.isNotEmpty) {
-                                estimateValueController.text =
-                                    res.estimateValue;
-                              }
-                              if (woNumberController.text.trim().isEmpty &&
-                                  res.woNumber.isNotEmpty) {
-                                woNumberController.text = res.woNumber;
-                              }
-                            } else {
-                              extractError =
-                                  res.error ?? 'Failed to extract work order';
-                            }
-                          }
-                          setDialogState(() {});
-                        } else {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('No file selected')),
-                          );
-                        }
-                      },
-                    ),
-                    if (workOrderFileName != null) ...[
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          workOrderFileName!,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color:
-                                Theme.of(context).brightness == Brightness.dark
-                                ? AppTheme.darkMutedForeground
-                                : AppTheme.lightMutedForeground,
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-                if (extracting) ...[
-                  const SizedBox(height: 8),
-                  const LinearProgressIndicator(),
-                ],
-                if (extractError != null) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    extractError!,
-                    style: const TextStyle(fontSize: 12, color: Colors.red),
-                  ),
-                ],
-                if (extracted != null) ...[
-                  const SizedBox(height: 12),
-                  MadButton(
-                    text: 'Apply Extracted Values',
-                    icon: LucideIcons.check,
-                    variant: ButtonVariant.outline,
-                    size: ButtonSize.sm,
-                    onPressed: () {
-                      final res = extracted!;
-                      if (res.projectName.isNotEmpty)
-                        nameController.text = res.projectName;
-                      if (res.clientName.isNotEmpty)
-                        clientController.text = res.clientName;
-                      if (res.location.isNotEmpty)
-                        locationController.text = res.location;
-                      if (res.startDate.isNotEmpty)
-                        startDateController.text = res.startDate;
-                      if (res.estimateValue.isNotEmpty)
-                        estimateValueController.text = res.estimateValue;
-                      if (res.woNumber.isNotEmpty)
-                        woNumberController.text = res.woNumber;
-                      setDialogState(() {});
-                    },
-                  ),
-                ],
-                const SizedBox(height: 16),
-                const Text(
-                  'MAS File',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    MadButton(
-                      icon: LucideIcons.upload,
-                      text: masFileName ?? 'Choose File',
-                      variant: ButtonVariant.outline,
-                      size: ButtonSize.sm,
-                      onPressed: () async {
-                        final file = await FileService.pickFileWithSource(
-                          context: context,
-                        );
-                        if (file != null) {
-                          masFile = file;
-                          masFileName = file.path.split(RegExp(r'[/\\]')).last;
-                          setDialogState(() {});
-                        } else {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('No file selected')),
-                          );
-                        }
-                      },
-                    ),
-                    if (masFileName != null) ...[
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          masFileName!,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color:
-                                Theme.of(context).brightness == Brightness.dark
-                                ? AppTheme.darkMutedForeground
-                                : AppTheme.lightMutedForeground,
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-                if (compressing) ...[
-                  const SizedBox(height: 8),
-                  const LinearProgressIndicator(),
-                ],
-              ],
-            ),
-          );
-        },
-      ),
-      actions: [
-        MadButton(
-          text: 'Cancel',
-          variant: ButtonVariant.outline,
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        MadButton(
-          text: 'Create',
-          onPressed: () async {
-            final projectName = nameController.text.trim();
-            final clientName = clientController.text.trim();
-            final location = locationController.text.trim();
-            final startDate = startDateController.text.trim();
-            final estimateValue = estimateValueController.text.trim();
-            final woNumber = woNumberController.text.trim();
-            if (projectName.isEmpty) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Please enter project name')),
-              );
-              return;
-            }
-            dialogSetState?.call(() => compressing = true);
-            final projectData = {
-              'project_name': projectName,
-              'client_name': clientName,
-              'location': location,
-              'project_startdate': startDate,
-              'floor': '',
-              'estimate_value': estimateValue,
-              'wo_number': woNumber,
-              'work_order_information': '',
-            };
-
-            if (workOrderFile != null) {
-              try {
-                final size = await workOrderFile!.length();
-                if (size > 10 * 1024 * 1024) {
-                  final result = await ApiClient.compressFile(workOrderFile!);
-                  if (result['success'] == true && result['data'] is Map) {
-                    final data = result['data'] as Map;
-                    final url = data['url']?.toString();
-                    if (url != null && url.isNotEmpty) {
-                      final file = await _downloadCompressedFile(
-                        url,
-                        workOrderFile!.path.split('/').last,
-                      );
-                      if (file != null) workOrderFile = file;
-                    }
-                  }
-                }
-              } catch (_) {}
-            }
-
-            Map<String, dynamic> result;
-            if (workOrderFile != null || masFile != null) {
-              result = await ApiClient.createProjectWithFiles(
-                projectData: projectData,
-                workOrderFile: workOrderFile,
-                masFile: masFile,
-              );
-            } else {
-              result = await ApiClient.createProject({
-                'project_name': projectName,
-                'client_name': clientName,
-                'location': location,
-                'project_startdate': startDate,
-                'estimate_value': estimateValue,
-                'wo_number': woNumber,
-              });
-            }
-
-            if (!mounted) return;
-            dialogSetState?.call(() => compressing = false);
-            if (result['success'] == true) {
-              Navigator.of(context).pop();
-              await _loadProjects();
-            } else {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    (result['error'] ?? 'Failed to create project').toString(),
-                  ),
-                  backgroundColor: Colors.red,
-                ),
-              );
-            }
-          },
-        ),
-      ],
-    );
-  }
 
   String? _currentUserRole;
   dynamic _currentUserProjectList;

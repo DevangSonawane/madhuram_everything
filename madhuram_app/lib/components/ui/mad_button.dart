@@ -48,13 +48,8 @@ class MadButton extends StatelessWidget {
         foregroundColor = Colors.white;
         break;
       case ButtonVariant.secondary:
-        backgroundColor = isDark ? AppTheme.darkMuted : AppTheme.lightMuted;
-        foregroundColor = isDark
-            ? AppTheme.darkForeground
-            : AppTheme.lightForeground;
-        break;
       case ButtonVariant.outline:
-        backgroundColor = Colors.transparent;
+        backgroundColor = isDark ? AppTheme.darkCard : AppTheme.lightCard;
         foregroundColor = isDark
             ? AppTheme.darkForeground
             : AppTheme.lightForeground;
@@ -67,7 +62,7 @@ class MadButton extends StatelessWidget {
             : AppTheme.lightForeground;
         break;
       case ButtonVariant.destructive:
-        backgroundColor = const Color(0xFFEF4444);
+        backgroundColor = const Color(0xFFE15C74);
         foregroundColor = Colors.white;
         break;
       case ButtonVariant.link:
@@ -93,7 +88,7 @@ class MadButton extends StatelessWidget {
         padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 10);
         fontSize = 14;
         iconSize = 18;
-        height = 40;
+        height = 44;
         break;
       case ButtonSize.lg:
         padding = const EdgeInsets.symmetric(horizontal: 24, vertical: 12);
@@ -105,7 +100,7 @@ class MadButton extends StatelessWidget {
         padding = const EdgeInsets.all(10);
         fontSize = 14;
         iconSize = 18;
-        height = 40;
+        height = 44;
         break;
     }
 
@@ -144,7 +139,7 @@ class MadButton extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               softWrap: false,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: fontSize, fontWeight: FontWeight.w500),
+              style: TextStyle(fontSize: fontSize, fontWeight: FontWeight.w600),
             ),
           ),
         if (trailingIcon != null)
@@ -178,10 +173,11 @@ class MadButton extends StatelessWidget {
             ),
             child: DefaultTextStyle(
               style: TextStyle(
+                fontFamily: 'Inter',
                 color: isDisabled
                     ? foregroundColor.withOpacity(0.5)
                     : foregroundColor,
-                fontWeight: FontWeight.w500,
+                fontWeight: FontWeight.w600,
               ),
               child: IconTheme(
                 data: IconThemeData(

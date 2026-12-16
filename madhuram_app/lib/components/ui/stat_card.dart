@@ -71,7 +71,7 @@ class StatCard extends StatelessWidget {
                         title.toUpperCase(),
                         style: TextStyle(
                           fontSize: titleSize,
-                          fontWeight: FontWeight.w500,
+                          fontWeight: FontWeight.w600,
                           color: isDark ? AppTheme.darkMutedForeground : AppTheme.lightMutedForeground,
                           letterSpacing: 0.5,
                         ),
@@ -98,10 +98,9 @@ class StatCard extends StatelessWidget {
                     alignment: Alignment.centerLeft,
                     child: Text(
                       value,
-                      style: TextStyle(
-                        fontSize: valueSize,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: -0.5,
+                      style: AppTheme.number(
+                        size: valueSize + 4,
+                        color: isDark ? AppTheme.darkForeground : AppTheme.ink950,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,

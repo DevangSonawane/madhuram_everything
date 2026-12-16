@@ -1,85 +1,140 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
-/// App theme matching React app's color scheme (based on index.css)
-/// Primary: HSL(209, 51%, 53%) = #4988C4
+/// App theme using the web app's palette and fonts (asynkdevang/tailwind.config.js).
 class AppTheme {
   // Primary color from React app
-  static const Color primaryColor = Color(0xFF4988C4);
+  static const Color primaryColor = Color(0xFF4A5FE0);
 
   // Light theme colors matching React's CSS variables
-  static const Color lightBackground = Color(0xFFF9F8F6); // warm off-white
-  static const Color lightForeground = Color(0xFF1A3A5C); // deep blue-grey
+  static const Color lightBackground = Color(0xFFFAFAF8); // warm off-white
+  static const Color lightForeground = Color(0xFF131729); // deep blue-grey
   static const Color lightCard = Colors.white;
-  static const Color lightMuted = Color(0xFFE8EEF4);
-  static const Color lightMutedForeground = Color(0xFF6B8AAB);
-  static const Color lightBorder = Color(0xFFD4E0EC);
-  static const Color lightDestructive = Color(0xFFEF4444);
+  static const Color lightMuted = Color(0xFFF4F4F1);
+  static const Color lightMutedForeground = Color(0xFF565D85);
+  static const Color lightBorder = Color(0xFFEBEBE6);
+  static const Color lightDestructive = Color(0xFFE15C74);
 
   // Dark theme colors
-  static const Color darkBackground = Color(0xFF0A1929);
-  static const Color darkForeground = Color(0xFFE5EBF1);
-  static const Color darkCard = Color(0xFF112240);
-  static const Color darkMuted = Color(0xFF1E3A5F);
-  static const Color darkMutedForeground = Color(0xFF8BA4BD);
-  static const Color darkBorder = Color(0xFF2D4A6F);
+  static const Color darkBackground = Color(0xFF0B0E1A);
+  static const Color darkForeground = Color(0xFFF4F4F1);
+  static const Color darkCard = Color(0xFF131729);
+  static const Color darkMuted = Color(0xFF1B2036);
+  static const Color darkMutedForeground = Color(0xFF9CA3C4);
+  static const Color darkBorder = Color(0xFF262C47);
 
   // Sidebar colors
-  static const Color sidebarBackground = Color(0xFFF9F8F6);
-  static const Color sidebarDarkBackground = Color(0xFF071422);
+  static const Color sidebarBackground = Color(0xFF0B0E1A);
+  static const Color sidebarDarkBackground = Color(0xFF0B0E1A);
+
+  // Web palette names
+  static const Color ink950 = Color(0xFF0B0E1A);
+  static const Color ink800 = Color(0xFF1B2036);
+  static const Color ink500 = Color(0xFF565D85);
+  static const Color ink300 = Color(0xFF9CA3C4);
+  static const Color brand50 = Color(0xFFEEF1FF);
+  static const Color brand200 = Color(0xFFB9C4FF);
+  static const Color brand300 = Color(0xFF8E9FFF);
+  static const Color brand400 = Color(0xFF6478F5);
+  static const Color brand600 = Color(0xFF3B4AC2);
+  static const Color brand700 = Color(0xFF2F3B9C);
+
+  static const List<BoxShadow> cardShadow = [
+    BoxShadow(color: Color(0x0A0B0E1A), blurRadius: 2, offset: Offset(0, 1)),
+    BoxShadow(
+      color: Color(0x140B0E1A),
+      blurRadius: 24,
+      spreadRadius: -8,
+      offset: Offset(0, 8),
+    ),
+  ];
+
+  static const TextStyle _buttonText = TextStyle(
+    fontFamily: 'Inter',
+    fontSize: 14,
+    fontWeight: FontWeight.w600,
+    letterSpacing: 0,
+  );
+
+  /// Headings: Plus Jakarta Sans, like the web's `font-display`.
+  static TextStyle display({
+    double size = 18,
+    FontWeight weight = FontWeight.w700,
+    Color? color,
+  }) => GoogleFonts.plusJakartaSans(
+    fontSize: size,
+    fontWeight: weight,
+    color: color,
+    letterSpacing: -0.025 * size,
+  );
+
+  /// Figures: JetBrains Mono, like the web's `.num`.
+  static TextStyle number({
+    double size = 14,
+    FontWeight weight = FontWeight.w700,
+    Color? color,
+  }) => GoogleFonts.jetBrainsMono(
+    fontSize: size,
+    fontWeight: weight,
+    color: color,
+    fontFeatures: const [FontFeature.tabularFigures()],
+  );
+
+  /// Small uppercase field label, like the web's `.label`.
+  static TextStyle label(bool dark) => TextStyle(
+    fontSize: 12,
+    fontWeight: FontWeight.w600,
+    letterSpacing: 0.3,
+    color: dark ? darkMutedForeground : lightMutedForeground,
+  );
 
   /// Light theme
   static ThemeData lightTheme() {
     return ThemeData(
       useMaterial3: true,
+      fontFamily: 'Inter',
       brightness: Brightness.light,
       primaryColor: primaryColor,
       scaffoldBackgroundColor: lightBackground,
       colorScheme: ColorScheme.light(
         primary: primaryColor,
         onPrimary: Colors.white,
-        secondary: const Color(0xFFE8EEF4),
-        onSecondary: const Color(0xFF1A3A5C),
+        secondary: lightMuted,
+        onSecondary: lightForeground,
         surface: lightCard,
         onSurface: lightForeground,
         error: lightDestructive,
         onError: Colors.white,
       ),
-      appBarTheme: const AppBarTheme(
+      appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,
         elevation: 0,
         centerTitle: false,
-        iconTheme: IconThemeData(color: lightForeground),
-        titleTextStyle: TextStyle(
-          color: lightForeground,
-          fontSize: 20,
-          fontWeight: FontWeight.w600,
-        ),
+        iconTheme: const IconThemeData(color: lightForeground),
+        titleTextStyle: display(color: lightForeground),
       ),
       cardTheme: CardThemeData(
         color: lightCard,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: lightBorder.withOpacity(0.5)),
+          borderRadius: BorderRadius.circular(14),
+          side: const BorderSide(color: lightBorder),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: lightMuted.withOpacity(0.5),
+        fillColor: lightCard,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(width: 1, color: Colors.transparent),
+          borderSide: const BorderSide(color: lightBorder),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(width: 1, color: Colors.transparent),
+          borderSide: const BorderSide(color: lightBorder),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
-          borderSide: BorderSide(
-            width: 1,
-            color: primaryColor.withOpacity(0.5),
-          ),
+          borderSide: const BorderSide(width: 1.5, color: brand400),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
@@ -93,21 +148,73 @@ class AppTheme {
           horizontal: 16,
           vertical: 14,
         ),
-        hintStyle: TextStyle(color: lightMutedForeground),
+        hintStyle: TextStyle(color: lightMutedForeground.withValues(alpha: 0.6)),
+        // Labels stay visible above the field, as on the web.
+        floatingLabelBehavior: FloatingLabelBehavior.always,
+        labelStyle: const TextStyle(
+          color: lightMutedForeground,
+          fontWeight: FontWeight.w600,
+        ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: primaryColor,
           foregroundColor: Colors.white,
+          textStyle: _buttonText,
           elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         ),
       ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: primaryColor,
+          foregroundColor: Colors.white,
+          minimumSize: const Size(44, 44),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          textStyle: _buttonText,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: lightCard,
+        surfaceTintColor: Colors.transparent,
+        titleTextStyle: display(color: lightForeground),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: const BorderSide(color: lightBorder),
+        ),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: lightCard,
+        surfaceTintColor: Colors.transparent,
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: lightCard,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: const BorderSide(color: lightBorder),
+        ),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: lightCard,
+        selectedColor: brand50,
+        side: const BorderSide(color: lightBorder),
+        labelStyle: const TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: lightForeground,
+        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
+          backgroundColor: lightCard,
           foregroundColor: lightForeground,
-          side: BorderSide(color: lightBorder),
+          textStyle: _buttonText,
+          side: const BorderSide(color: lightBorder),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         ),
@@ -115,42 +222,30 @@ class AppTheme {
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: primaryColor,
+          textStyle: _buttonText,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         ),
       ),
       dividerTheme: DividerThemeData(color: lightBorder, thickness: 1),
       drawerTheme: const DrawerThemeData(backgroundColor: sidebarBackground),
-      textTheme: const TextTheme(
-        headlineLarge: TextStyle(
-          fontSize: 32,
-          fontWeight: FontWeight.bold,
-          color: lightForeground,
-          letterSpacing: -0.5,
-        ),
-        headlineMedium: TextStyle(
-          fontSize: 24,
-          fontWeight: FontWeight.w600,
-          color: lightForeground,
-        ),
-        titleLarge: TextStyle(
-          fontSize: 20,
-          fontWeight: FontWeight.w600,
-          color: lightForeground,
-        ),
-        titleMedium: TextStyle(
+      textTheme: TextTheme(
+        headlineLarge: display(size: 30, color: lightForeground),
+        headlineMedium: display(size: 24, color: lightForeground),
+        titleLarge: display(color: lightForeground),
+        titleMedium: const TextStyle(letterSpacing: 0, 
           fontSize: 16,
           fontWeight: FontWeight.w500,
           color: lightForeground,
         ),
-        bodyLarge: TextStyle(fontSize: 16, color: lightForeground),
-        bodyMedium: TextStyle(fontSize: 14, color: lightForeground),
-        bodySmall: TextStyle(fontSize: 12, color: lightMutedForeground),
-        labelLarge: TextStyle(
+        bodyLarge: const TextStyle(letterSpacing: 0, fontSize: 16, color: lightForeground),
+        bodyMedium: const TextStyle(letterSpacing: 0, fontSize: 14, color: lightForeground),
+        bodySmall: const TextStyle(letterSpacing: 0, fontSize: 12, color: lightMutedForeground),
+        labelLarge: const TextStyle(letterSpacing: 0, 
           fontSize: 14,
           fontWeight: FontWeight.w500,
           color: lightForeground,
         ),
-        labelSmall: TextStyle(
+        labelSmall: const TextStyle(
           fontSize: 10,
           fontWeight: FontWeight.w600,
           color: lightMutedForeground,
@@ -164,6 +259,7 @@ class AppTheme {
   static ThemeData darkTheme() {
     return ThemeData(
       useMaterial3: true,
+      fontFamily: 'Inter',
       brightness: Brightness.dark,
       primaryColor: primaryColor,
       scaffoldBackgroundColor: darkBackground,
@@ -177,12 +273,12 @@ class AppTheme {
         error: lightDestructive,
         onError: Colors.white,
       ),
-      appBarTheme: const AppBarTheme(
+      appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,
         elevation: 0,
         centerTitle: false,
-        iconTheme: IconThemeData(color: darkForeground),
-        titleTextStyle: TextStyle(
+        iconTheme: const IconThemeData(color: darkForeground),
+        titleTextStyle: const TextStyle(
           color: darkForeground,
           fontSize: 20,
           fontWeight: FontWeight.w600,
@@ -192,27 +288,24 @@ class AppTheme {
         color: darkCard,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: darkBorder.withOpacity(0.5)),
+          borderRadius: BorderRadius.circular(14),
+          side: const BorderSide(color: darkBorder),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: darkMuted.withOpacity(0.5),
+        fillColor: darkCard,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(width: 1, color: Colors.transparent),
+          borderSide: const BorderSide(color: darkBorder),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(width: 1, color: Colors.transparent),
+          borderSide: const BorderSide(color: darkBorder),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
-          borderSide: BorderSide(
-            width: 1,
-            color: primaryColor.withOpacity(0.5),
-          ),
+          borderSide: const BorderSide(width: 1.5, color: brand400),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
@@ -226,21 +319,67 @@ class AppTheme {
           horizontal: 16,
           vertical: 14,
         ),
-        hintStyle: TextStyle(color: darkMutedForeground),
+        hintStyle: const TextStyle(color: darkMutedForeground),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: primaryColor,
           foregroundColor: Colors.white,
+          textStyle: _buttonText,
           elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         ),
       ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: primaryColor,
+          foregroundColor: Colors.white,
+          minimumSize: const Size(44, 44),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          textStyle: _buttonText,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: darkCard,
+        surfaceTintColor: Colors.transparent,
+        titleTextStyle: display(color: darkForeground),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: const BorderSide(color: darkBorder),
+        ),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: darkCard,
+        surfaceTintColor: Colors.transparent,
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: darkCard,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: const BorderSide(color: darkBorder),
+        ),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: darkCard,
+        selectedColor: darkMuted,
+        side: const BorderSide(color: darkBorder),
+        labelStyle: const TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: darkForeground,
+        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
+          backgroundColor: darkCard,
           foregroundColor: darkForeground,
-          side: BorderSide(color: darkBorder),
+          textStyle: _buttonText,
+          side: const BorderSide(color: darkBorder),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         ),
@@ -248,6 +387,7 @@ class AppTheme {
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: primaryColor,
+          textStyle: _buttonText,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         ),
       ),
@@ -255,37 +395,24 @@ class AppTheme {
       drawerTheme: const DrawerThemeData(
         backgroundColor: sidebarDarkBackground,
       ),
-      textTheme: const TextTheme(
-        headlineLarge: TextStyle(
-          fontSize: 32,
-          fontWeight: FontWeight.bold,
-          color: darkForeground,
-          letterSpacing: -0.5,
-        ),
-        headlineMedium: TextStyle(
-          fontSize: 24,
-          fontWeight: FontWeight.w600,
-          color: darkForeground,
-        ),
-        titleLarge: TextStyle(
-          fontSize: 20,
-          fontWeight: FontWeight.w600,
-          color: darkForeground,
-        ),
-        titleMedium: TextStyle(
+      textTheme: TextTheme(
+        headlineLarge: display(size: 30, color: darkForeground),
+        headlineMedium: display(size: 24, color: darkForeground),
+        titleLarge: display(color: darkForeground),
+        titleMedium: const TextStyle(letterSpacing: 0, 
           fontSize: 16,
           fontWeight: FontWeight.w500,
           color: darkForeground,
         ),
-        bodyLarge: TextStyle(fontSize: 16, color: darkForeground),
-        bodyMedium: TextStyle(fontSize: 14, color: darkForeground),
-        bodySmall: TextStyle(fontSize: 12, color: darkMutedForeground),
-        labelLarge: TextStyle(
+        bodyLarge: const TextStyle(letterSpacing: 0, fontSize: 16, color: darkForeground),
+        bodyMedium: const TextStyle(letterSpacing: 0, fontSize: 14, color: darkForeground),
+        bodySmall: const TextStyle(letterSpacing: 0, fontSize: 12, color: darkMutedForeground),
+        labelLarge: const TextStyle(letterSpacing: 0, 
           fontSize: 14,
           fontWeight: FontWeight.w500,
           color: darkForeground,
         ),
-        labelSmall: TextStyle(
+        labelSmall: const TextStyle(
           fontSize: 10,
           fontWeight: FontWeight.w600,
           color: darkMutedForeground,

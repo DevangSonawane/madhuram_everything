@@ -219,13 +219,12 @@ class _QuotesListPageState extends State<QuotesListPage> {
                       children: [
                         Text(
                           'Quotations',
-                          style: TextStyle(
-                            fontSize: responsive.value(
+                          style: AppTheme.display(
+                            size: responsive.value(
                               mobile: 22,
                               tablet: 26,
                               desktop: 28,
                             ),
-                            fontWeight: FontWeight.w800,
                             color: isDark
                                 ? AppTheme.darkForeground
                                 : AppTheme.lightForeground,
@@ -261,11 +260,10 @@ class _QuotesListPageState extends State<QuotesListPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'Search',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
+                        style: AppTheme.display(
+                          size: 16,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -322,7 +320,7 @@ class _QuotesListPageState extends State<QuotesListPage> {
                       children: [
                         const Icon(
                           LucideIcons.triangleAlert,
-                          color: Color(0xFFDC2626),
+                          color: Color(0xFFC43F58),
                         ),
                         const SizedBox(width: 10),
                         Expanded(child: Text(_error!)),
@@ -413,9 +411,8 @@ class _QuotesListPageState extends State<QuotesListPage> {
                                     quotationNo == null || quotationNo.isEmpty
                                         ? 'Quotation'
                                         : 'Quotation #$quotationNo',
-                                    style: const TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w700,
+                                    style: AppTheme.display(
+                                      size: 16,
                                     ),
                                   ),
                                   const SizedBox(height: 4),

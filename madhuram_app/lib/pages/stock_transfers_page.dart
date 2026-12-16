@@ -138,9 +138,8 @@ class _StockTransfersPageState extends State<StockTransfersPage> {
                   children: [
                     Text(
                       'Stock Transfers',
-                      style: TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.bold,
+                      style: AppTheme.display(
+                        size: 28,
                         color: isDark ? AppTheme.darkForeground : AppTheme.lightForeground,
                       ),
                     ),
@@ -465,9 +464,8 @@ class _StockTransfersPageState extends State<StockTransfersPage> {
             const SizedBox(height: 24),
             Text(
               _searchQuery.isEmpty ? 'No transfers yet' : 'No transfers found',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
+              style: AppTheme.display(
+                size: 18,
                 color: isDark ? AppTheme.darkForeground : AppTheme.lightForeground,
               ),
             ),
@@ -509,9 +507,8 @@ class _StockTransfersPageState extends State<StockTransfersPage> {
             const SizedBox(height: 16),
             Text(
               'Failed to load transfers',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
+              style: AppTheme.display(
+                size: 18,
                 color: isDark ? AppTheme.darkForeground : AppTheme.lightForeground,
               ),
             ),

@@ -184,9 +184,8 @@ class _StockAreasPageState extends State<StockAreasPage> {
                   children: [
                     Text(
                       'Stock Overview',
-                      style: TextStyle(
-                        fontSize: responsive.value(mobile: 22, tablet: 26, desktop: 28),
-                        fontWeight: FontWeight.bold,
+                      style: AppTheme.display(
+                        size: responsive.value(mobile: 22, tablet: 26, desktop: 28),
                         color: isDark ? AppTheme.darkForeground : AppTheme.lightForeground,
                       ),
                     ),
@@ -324,9 +323,8 @@ class _StockAreasPageState extends State<StockAreasPage> {
                   Text(
                     warehouse.name,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
+                    style: AppTheme.display(
+                      size: 18,
                       color: isDark ? AppTheme.darkForeground : AppTheme.lightForeground,
                     ),
                   ),
@@ -472,9 +470,8 @@ class _StockAreasPageState extends State<StockAreasPage> {
             const SizedBox(height: 24),
             Text(
               _searchQuery.isEmpty ? 'No warehouses yet' : 'No warehouses found',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
+              style: AppTheme.display(
+                size: 18,
                 color: isDark ? AppTheme.darkForeground : AppTheme.lightForeground,
               ),
             ),

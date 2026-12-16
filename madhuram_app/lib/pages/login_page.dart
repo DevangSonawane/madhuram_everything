@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import '../components/layout/sidebar.dart' show BrandMark;
 import '../theme/app_theme.dart';
 import '../services/api_client.dart';
 import '../services/auth_storage.dart';
@@ -65,7 +66,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: Text(error),
-                backgroundColor: const Color(0xFFDC2626),
+                backgroundColor: const Color(0xFFC43F58),
               ),
             );
           }
@@ -111,7 +112,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                     ? '$error\nAPI: $baseUrl'
                     : '$error (HTTP $status)\nAPI: $baseUrl',
               ),
-              backgroundColor: const Color(0xFFDC2626),
+              backgroundColor: const Color(0xFFC43F58),
               duration: const Duration(seconds: 5),
             ),
           );
@@ -147,7 +148,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [Color(0xFF4988C4), Color(0xFF2D5A87)],
+                    colors: [AppTheme.ink950, AppTheme.ink800],
                   ),
                 ),
                 child: Stack(
@@ -214,7 +215,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                             ),
                             const SizedBox(height: 48),
                             Text(
-                              'Streamline Your\nInventory Management',
+                              'Every BOQ line, sample, and PO — one ledger per project.',
                               style: TextStyle(
                                 fontSize: responsive.value(
                                   mobile: 32,
@@ -229,7 +230,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                             ),
                             const SizedBox(height: 24),
                             Text(
-                              'Manage projects, track inventory, process purchase orders,\nand generate reports - all in one place.',
+                              "Madhuram keeps procurement honest: what was ordered, what's used, what's left — reconciled against the vendor who supplied it.",
                               style: TextStyle(
                                 fontSize: responsive.value(
                                   mobile: 14,
@@ -295,65 +296,36 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 if (!isWide) ...[
-                                  const SizedBox(height: 12),
                                   Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
-                                      Container(
-                                        width: 48,
-                                        height: 48,
-                                        decoration: BoxDecoration(
-                                          color: AppTheme.primaryColor,
-                                          borderRadius: BorderRadius.circular(
-                                            12,
-                                          ),
-                                        ),
-                                        child: const Icon(
-                                          LucideIcons.package2,
-                                          color: Colors.white,
-                                          size: 28,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 12),
+                                      const BrandMark(),
+                                      const SizedBox(width: 10),
                                       Text(
                                         'Madhuram',
-                                        style: TextStyle(
-                                          fontSize: 28,
-                                          fontWeight: FontWeight.bold,
+                                        style: AppTheme.display(
                                           color: isDark
                                               ? AppTheme.darkForeground
-                                              : AppTheme.lightForeground,
+                                              : AppTheme.ink950,
                                         ),
                                       ),
                                     ],
                                   ),
-                                  const SizedBox(height: 48),
+                                  const SizedBox(height: 32),
                                 ],
                                 Text(
                                   'Welcome back',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: responsive.value(
-                                      mobile: 24,
-                                      tablet: 26,
-                                      desktop: 28,
-                                    ),
-                                    fontWeight: FontWeight.bold,
+                                  style: AppTheme.display(
+                                    size: 24,
                                     color: isDark
                                         ? AppTheme.darkForeground
-                                        : AppTheme.lightForeground,
+                                        : AppTheme.ink950,
                                   ),
                                 ),
-                                const SizedBox(height: 8),
+                                const SizedBox(height: 6),
                                 Text(
-                                  'Enter your credentials to access your account',
-                                  textAlign: TextAlign.center,
+                                  'Sign in to continue to your projects.',
                                   style: TextStyle(
-                                    fontSize: responsive.value(
-                                      mobile: 13,
-                                      tablet: 13,
-                                      desktop: 14,
-                                    ),
+                                    fontSize: 14,
                                     color: isDark
                                         ? AppTheme.darkMutedForeground
                                         : AppTheme.lightMutedForeground,
@@ -400,8 +372,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                 ],
                                 MadInput(
                                   controller: _emailController,
-                                  labelText: 'Email',
-                                  hintText: 'Enter your email',
+                                  labelText: 'Email address',
+                                  hintText: 'you@company.com',
                                   keyboardType: TextInputType.emailAddress,
                                   prefix: Icon(
                                     LucideIcons.mail,
@@ -416,21 +388,15 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      'Password',
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w500,
-                                        color: isDark
-                                            ? AppTheme.darkForeground
-                                            : AppTheme.lightForeground,
-                                      ),
+                                      'PASSWORD',
+                                      style: AppTheme.label(isDark),
                                     ),
                                     const SizedBox(height: 8),
                                     TextField(
                                       controller: _passwordController,
                                       obscureText: !_showPassword,
                                       decoration: InputDecoration(
-                                        hintText: 'Enter your password',
+                                        hintText: '••••••••••',
                                         prefixIcon: Icon(
                                           LucideIcons.lock,
                                           size: 18,
@@ -460,13 +426,16 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                 ),
                                 const SizedBox(height: 24),
                                 MadButton(
-                                  text: 'Sign in',
+                                  text: _isLoading ? 'Signing in…' : 'Sign in',
+                                  trailingIcon: _isLoading
+                                      ? null
+                                      : LucideIcons.arrowRight,
                                   onPressed: _isLoading ? null : _login,
                                   loading: _isLoading,
                                 ),
                                 const SizedBox(height: 16),
                                 Text(
-                                  'By continuing, you agree to our Terms of Service and Privacy Policy.',
+                                  'Need access to your site? Contact your admin.',
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
                                     fontSize: 12,

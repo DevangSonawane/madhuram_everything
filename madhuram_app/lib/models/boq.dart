@@ -19,6 +19,9 @@ class BOQItem {
   final String? client;
   final DateTime? createdAt;
 
+  /// The record exactly as the API sent it.
+  final Map<String, dynamic> raw;
+
   const BOQItem({
     required this.id,
     this.projectId,
@@ -39,21 +42,23 @@ class BOQItem {
     this.boqFile,
     this.client,
     this.createdAt,
+    this.raw = const {},
   });
 
   factory BOQItem.fromJson(Map<String, dynamic> json) {
     return BOQItem(
       id: (json['boq_id'] ?? json['id'] ?? '').toString(),
+      raw: json,
       projectId: json['project_id']?.toString(),
       code: json['code']?.toString() ?? json['item_no']?.toString(),
       itemNo: json['item_no']?.toString(),
       itemCode: json['item_code']?.toString(),
       hsn: json['hsn']?.toString(),
       sacCode: json['sac_code']?.toString(),
-      category: json['category'] ?? '',
-      description: json['description'] ?? '',
-      floor: json['floor'],
-      unit: json['unit'] ?? '',
+      category: _firstText([json['section'], json['category']]),
+      description: _firstText([json['description'], json['item_description']]),
+      floor: json['floor']?.toString(),
+      unit: json['unit']?.toString() ?? '',
       quantity: _parseDouble(json['quantity']),
       usedQuantity: _parseNullableDouble(
         json['used_quantity'] ?? json['usedQty'] ?? json['used'],
@@ -63,13 +68,13 @@ class BOQItem {
       ),
       rate: json['rate'] != null ? _parseDouble(json['rate']) : null,
       amount: json['amount'] != null ? _parseDouble(json['amount']) : null,
-      boqFile: json['boq_file'],
+      boqFile: json['boq_file']?.toString(),
       client: (json['client'] ?? json['boq_client'] ?? json['client_format'])
           ?.toString()
           .trim()
           .toLowerCase(),
       createdAt: json['created_at'] != null
-          ? DateTime.tryParse(json['created_at'])
+          ? DateTime.tryParse(json['created_at'].toString())
           : null,
     );
   }
@@ -95,11 +100,19 @@ class BOQItem {
     'client': client,
   };
 
+  static String _firstText(List<dynamic> values) {
+    for (final value in values) {
+      final text = value?.toString().trim() ?? '';
+      if (text.isNotEmpty) return text;
+    }
+    return '';
+  }
+
   static double _parseDouble(dynamic value) {
     if (value == null) return 0;
     if (value is double) return value;
     if (value is int) return value.toDouble();
-    if (value is String) return double.tryParse(value) ?? 0;
+    if (value is String) return double.tryParse(value.replaceAll(',', '')) ?? 0;
     return 0;
   }
 
@@ -154,6 +167,7 @@ class BOQItem {
       boqFile: boqFile ?? this.boqFile,
       client: client ?? this.client,
       createdAt: createdAt,
+      raw: raw,
     );
   }
 }

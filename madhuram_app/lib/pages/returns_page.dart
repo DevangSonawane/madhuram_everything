@@ -150,9 +150,8 @@ class _ReturnsPageState extends State<ReturnsPage> {
                   children: [
                     Text(
                       'Returns',
-                      style: TextStyle(
-                        fontSize: responsive.value(mobile: 22, tablet: 26, desktop: 28),
-                        fontWeight: FontWeight.bold,
+                      style: AppTheme.display(
+                        size: responsive.value(mobile: 22, tablet: 26, desktop: 28),
                         color: isDark ? AppTheme.darkForeground : AppTheme.lightForeground,
                       ),
                     ),
@@ -467,9 +466,8 @@ class _ReturnsPageState extends State<ReturnsPage> {
             const SizedBox(height: 24),
             Text(
               _searchQuery.isEmpty ? 'No returns yet' : 'No returns found',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
+              style: AppTheme.display(
+                size: 18,
                 color: isDark ? AppTheme.darkForeground : AppTheme.lightForeground,
               ),
             ),
@@ -511,9 +509,8 @@ class _ReturnsPageState extends State<ReturnsPage> {
             const SizedBox(height: 16),
             Text(
               'Failed to load returns',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
+              style: AppTheme.display(
+                size: 18,
                 color: isDark ? AppTheme.darkForeground : AppTheme.lightForeground,
               ),
             ),

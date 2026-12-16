@@ -2,6 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import '../components/parity/parity_kit.dart';
+import '../components/parity/permission_gate.dart';
+import '../utils/riverpod_context.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:fl_chart/fl_chart.dart';
@@ -11,7 +15,6 @@ import '../theme/app_theme.dart';
 import '../services/api_client.dart';
 import '../components/ui/mad_card.dart';
 import '../components/ui/mad_button.dart';
-import '../components/ui/stat_card.dart';
 import '../components/layout/main_layout.dart';
 import '../utils/responsive.dart';
 import '../utils/access_control.dart';
@@ -578,35 +581,35 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
         'title': 'Vendors',
         'value': _metricTotal(stats['vendors']).toString(),
         'icon': LucideIcons.building2,
-        'iconColor': Colors.blue,
+        'iconColor': AppTheme.brand600,
         'delta': _metricLast30(stats['vendors']),
       },
       {
         'title': 'Purchase Orders',
         'value': _metricTotal(stats['pos']).toString(),
         'icon': LucideIcons.shoppingCart,
-        'iconColor': AppTheme.primaryColor,
+        'iconColor': AppTheme.brand600,
         'delta': _metricLast30(stats['pos']),
       },
       {
         'title': 'Samples',
         'value': _metricTotal(stats['samples']).toString(),
         'icon': LucideIcons.flaskConical,
-        'iconColor': Colors.purple,
+        'iconColor': AppTheme.brand600,
         'delta': _metricLast30(stats['samples']),
       },
       {
         'title': 'MIRs',
         'value': _metricTotal(stats['mirs']).toString(),
         'icon': LucideIcons.package,
-        'iconColor': Colors.green,
+        'iconColor': AppTheme.brand600,
         'delta': _metricLast30(stats['mirs']),
       },
       {
         'title': 'ITRs',
         'value': _metricTotal(stats['itrs']).toString(),
         'icon': LucideIcons.clipboardCheck,
-        'iconColor': Colors.orange,
+        'iconColor': AppTheme.brand600,
         'delta': _metricLast30(stats['itrs']),
       },
     ];
@@ -632,12 +635,13 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                     padding: const EdgeInsets.all(12),
                     child: Text(
                       _error!,
-                      style: const TextStyle(color: Color(0xFFEF4444)),
+                      style: const TextStyle(color: Color(0xFFE15C74)),
                     ),
                   ),
                 ),
               ),
 
+            if (!_isLoading) _ProjectOverview(cards: cardData),
             _buildStatsGrid(cardData, responsive),
             SizedBox(
               height: responsive.value(mobile: 16, tablet: 20, desktop: 24),
@@ -693,6 +697,10 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                   ),
                 ],
               ),
+            if (!_isLoading) ...[
+              const SizedBox(height: 16),
+              _StatDetails(stats: stats),
+            ],
           ],
         ),
       ),
@@ -732,13 +740,12 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                 children: [
                   Text(
                     'Dashboard',
-                    style: TextStyle(
-                      fontSize: responsive.value(
-                        mobile: 22,
+                    style: AppTheme.display(
+                      size: responsive.value(
+                        mobile: 24,
                         tablet: 26,
                         desktop: 28,
                       ),
-                      fontWeight: FontWeight.bold,
                       color: isDark
                           ? AppTheme.darkForeground
                           : AppTheme.lightForeground,
@@ -777,7 +784,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                     onPressed: refresh,
                   ),
                   const SizedBox(width: 12),
-                  MadButton(
+                  if (canCreate(context.appAuth.user, 'purchase_request')) MadButton(
                     text: 'New Request',
                     icon: LucideIcons.plus,
                     onPressed: () =>
@@ -804,13 +811,13 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: MadButton(
+                child: PermissionGate(allowed: canCreate(context.appAuth.user, 'purchase_request'), child: MadButton(
                   text: 'New Request',
                   icon: LucideIcons.plus,
                   size: ButtonSize.sm,
                   onPressed: () =>
                       context.appPush('/purchase-requests'),
-                ),
+                )),
               ),
             ],
           ),
@@ -823,35 +830,13 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     List<Map<String, dynamic>> cards,
     Responsive responsive,
   ) {
-    final isVeryNarrow = responsive.screenWidth < 360;
-    final crossAxisCount = isVeryNarrow
-        ? 1
-        : responsive.value(mobile: 2, tablet: 2, desktop: 3);
-    final aspectRatio = isVeryNarrow
-        ? 2.2
-        : responsive.value(mobile: 1.0, tablet: 1.15, desktop: 1.3);
-
-    return GridView.count(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      crossAxisCount: crossAxisCount,
-      crossAxisSpacing: responsive.value(mobile: 8, tablet: 12, desktop: 16),
-      mainAxisSpacing: responsive.value(mobile: 8, tablet: 12, desktop: 16),
-      childAspectRatio: aspectRatio,
+    return ParityStatGrid(
       children: cards
           .map(
-            (card) => StatCard(
-              title: card['title'] as String,
-              value: _isLoading ? '...' : card['value']?.toString() ?? '0',
+            (card) => ParityStat(
+              label: card['title'] as String,
+              value: _isLoading ? '...' : _statValue(card['value']),
               icon: card['icon'] as IconData?,
-              iconColor: card['iconColor'] as Color?,
-              iconBackgroundColor: (card['iconColor'] as Color?)?.withValues(
-                alpha: 0.1,
-              ),
-              change: card['delta'] as double?,
-              subtitle: card['delta'] == null
-                  ? 'No monthly delta available'
-                  : 'added in last 30 days',
             ),
           )
           .toList(),
@@ -1246,7 +1231,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                                       ),
                                       const SizedBox(height: 4),
                                       Text(
-                                        '${item['date'] ?? '-'} • ${_formatAttendanceTime(item)}',
+                                        '${formatDate(item['date'])} • ${_formatAttendanceTime(item)}',
                                         style: TextStyle(
                                           fontSize: responsive.value(
                                             mobile: 11,
@@ -1394,6 +1379,114 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
           Expanded(
             child: Text(value?.toString() ?? '-'),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+String _statValue(dynamic v) {
+  if (v is num) return NumberFormat.decimalPattern('en_IN').format(v);
+  if (v is bool) return v ? 'Yes' : 'No';
+  final text = v?.toString() ?? '';
+  return text.isEmpty ? '—' : text;
+}
+
+/// "Project Overview": total, active modules and the busiest module.
+class _ProjectOverview extends StatelessWidget {
+  final List<Map<String, dynamic>> cards;
+  const _ProjectOverview({required this.cards});
+
+  @override
+  Widget build(BuildContext context) {
+    final values = [for (final c in cards) (c['title'].toString(), num.tryParse(c['value'].toString()) ?? 0)];
+    final total = values.fold<num>(0, (sum, e) => sum + e.$2);
+    var top = values.first;
+    for (final v in values) {
+      if (v.$2 > top.$2) top = v;
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const ParitySectionTitle('Project Overview'),
+        ParityStatGrid(children: [
+          ParityStat(
+            label: 'Tracked Total',
+            value: NumberFormat.compact(locale: 'en_IN').format(total),
+            icon: LucideIcons.activity,
+          ),
+          ParityStat(
+            label: 'Active Modules',
+            value: '${values.where((v) => v.$2 > 0).length}',
+            icon: LucideIcons.layoutGrid,
+          ),
+        ]),
+        Container(
+          margin: const EdgeInsets.only(bottom: 16),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: AppTheme.primaryColor.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Text(
+            'Highest activity currently in ${top.$1} with ${_statValue(top.$2)}.',
+            style: TextStyle(fontSize: 14, color: context.isDarkMode ? context.fg : AppTheme.brand700),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Every stat the dashboard API returned, like the web's "Detailed Payload".
+class _StatDetails extends StatelessWidget {
+  final Map<String, dynamic> stats;
+  const _StatDetails({required this.stats});
+
+  static List<(String, dynamic)> _flatten(Map<dynamic, dynamic> value, [String prefix = '']) => [
+        for (final e in value.entries)
+          ...() {
+            final name = titleCase(e.key.toString().replaceAll('_', ' '));
+            final label = prefix.isEmpty ? name : '$prefix $name';
+            final v = e.value;
+            if (v is Map) {
+              return v['value'] is num || v['value'] is String
+                  ? <(String, dynamic)>[(label, v['value'])]
+                  : _flatten(v, label);
+            }
+            if (v is List) return <(String, dynamic)>[(label, v.length)];
+            if (v == null || v == '') return const <(String, dynamic)>[];
+            return <(String, dynamic)>[(label, v)];
+          }(),
+      ];
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = _flatten(stats);
+    return ParityCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Detailed Payload', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: context.fg)),
+          const SizedBox(height: 2),
+          Text('Every stat returned by the current dashboard API.',
+              style: TextStyle(fontSize: 12, color: context.mutedFg)),
+          const SizedBox(height: 8),
+          if (rows.isEmpty)
+            Text('No stats were returned for this project.', style: TextStyle(color: context.mutedFg)),
+          for (final row in rows)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 7),
+              child: Row(children: [
+                Expanded(child: Text(row.$1, style: TextStyle(color: context.mutedFg))),
+                const SizedBox(width: 12),
+                Flexible(
+                  child: Text(_statValue(row.$2),
+                      textAlign: TextAlign.right,
+                      style: TextStyle(fontWeight: FontWeight.w600, color: context.fg)),
+                ),
+              ]),
+            ),
         ],
       ),
     );

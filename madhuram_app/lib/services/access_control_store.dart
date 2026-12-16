@@ -1,9 +1,15 @@
-import '../utils/access_control.dart';
-
 class AccessControlStore {
   static Map<String, dynamic>? _extractAccessControl(
     Map<String, dynamic> source,
   ) {
+    for (final key in const ['page_access', 'function_access']) {
+      if (source[key] is Map) {
+        return {
+          'pages': source['page_access'] ?? <String, dynamic>{},
+          'functions': source['function_access'] ?? <String, dynamic>{},
+        };
+      }
+    }
     if (source['access_control'] is Map<String, dynamic>) {
       return Map<String, dynamic>.from(
         source['access_control'] as Map<String, dynamic>,
@@ -36,9 +42,14 @@ class AccessControlStore {
         : _extractAccessControl(user);
     if (source == null) return user;
 
-    final normalized = normalizeAccessControl(source);
-    final pages = Map<String, bool>.from(normalized['pages'] as Map);
-    final functions = Map<String, bool>.from(normalized['functions'] as Map);
+    // Keep the server's own keys (same as the web app) so permission lookups
+    // match exactly what the admin granted in Access Control.
+    final pages = source['pages'] is Map
+        ? Map<String, dynamic>.from(source['pages'] as Map)
+        : <String, dynamic>{};
+    final functions = source['functions'] is Map
+        ? Map<String, dynamic>.from(source['functions'] as Map)
+        : <String, dynamic>{};
     return {
       ...user,
       'access_control': {'pages': pages, 'functions': functions},

@@ -413,52 +413,46 @@ class ExcelService {
   }
 
   /// Import BOQ from Excel
-  static List<Map<String, dynamic>>? parseBOQFromExcel(Excel excel) {
+  static List<Map<String, dynamic>>? parseBOQRows(List<List<String>> rows) {
     try {
-      final sheet = excel.tables.values.first;
-      if (sheet.rows.length < 2) return null;
+      if (rows.length < 2) return null;
 
       final items = <Map<String, dynamic>>[];
-      
+
       // Find header row (look for 'Description' or 'Item')
-      int headerRow = 0;
-      for (int i = 0; i < sheet.rows.length && i < 5; i++) {
-        final row = sheet.rows[i];
-        for (final cell in row) {
-          if (cell?.value?.toString().toLowerCase().contains('description') == true ||
-              cell?.value?.toString().toLowerCase().contains('item') == true) {
-            headerRow = i;
-            break;
-          }
-        }
-      }
+      int find(String word) => rows.take(5).toList().indexWhere((r) => r.any((c) => c.toLowerCase().contains(word)));
+      final described = find('description');
+      final headerRow = described >= 0 ? described : (find('item') >= 0 ? find('item') : 0);
 
       // Map column indices
       final headers = <int, String>{};
-      final headerRowData = sheet.rows[headerRow];
+      final headerRowData = rows[headerRow];
       for (int i = 0; i < headerRowData.length; i++) {
-        final value = headerRowData[i]?.value?.toString().toLowerCase() ?? '';
+        final value = headerRowData[i].toLowerCase();
         if (value.contains('code')) headers[i] = 'item_code';
         else if (value.contains('desc')) headers[i] = 'description';
-        else if (value.contains('unit')) headers[i] = 'unit';
+        else if (value.contains('section') || value.contains('category')) headers[i] = 'category';
+        else if (value.contains('floor')) headers[i] = 'floor';
+        else if (value.contains('item no') || value.contains('sr')) headers[i] = 'item_no';
+        else if (value.contains('rate') || value.contains('price')) headers[i] = 'rate';
+        else if (value.contains('unit') || value.contains('uom')) headers[i] = 'unit';
         else if (value.contains('qty') || value.contains('quantity')) headers[i] = 'quantity';
         else if (value.contains('rate') || value.contains('price')) headers[i] = 'rate';
         else if (value.contains('amount') || value.contains('total')) headers[i] = 'amount';
       }
 
       // Parse data rows
-      for (int i = headerRow + 1; i < sheet.rows.length; i++) {
-        final row = sheet.rows[i];
-        if (row.every((cell) => cell?.value == null)) continue;
+      for (int i = headerRow + 1; i < rows.length; i++) {
+        final row = rows[i];
+        if (row.every((cell) => cell.isEmpty)) continue;
 
         final item = <String, dynamic>{};
         for (final entry in headers.entries) {
-          final cell = row.length > entry.key ? row[entry.key] : null;
-          final value = cell?.value;
+          final value = row.length > entry.key ? row[entry.key] : '';
           if (entry.value == 'quantity' || entry.value == 'rate' || entry.value == 'amount') {
-            item[entry.value] = value is num ? value : double.tryParse(value?.toString() ?? '') ?? 0;
+            item[entry.value] = double.tryParse(value.replaceAll(',', '')) ?? 0;
           } else {
-            item[entry.value] = value?.toString() ?? '';
+            item[entry.value] = value;
           }
         }
         

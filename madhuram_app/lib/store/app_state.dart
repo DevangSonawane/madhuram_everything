@@ -1,5 +1,6 @@
 // App State - Matching React app structure
 import 'package:flutter/material.dart';
+import '../utils/access_control.dart' show isAdminUser;
 
 /// Authentication State
 class AuthState {
@@ -35,7 +36,7 @@ class AuthState {
   String? get userRole => user?['role'] as String?;
   String? get userPhone => user?['phone_number'] as String?;
   String? get userAvatar => user?['avatar'] as String?;
-  bool get isAdmin => userRole == 'admin';
+  bool get isAdmin => isAdminUser(user);
 }
 
 /// Project State - Matching React ProjectContext

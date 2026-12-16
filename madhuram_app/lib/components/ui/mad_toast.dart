@@ -68,9 +68,9 @@ class _MadToastState extends State<MadToast> {
         break;
       case ToastVariant.error:
         icon = Icons.error_outline;
-        iconColor = const Color(0xFFEF4444);
+        iconColor = const Color(0xFFE15C74);
         backgroundColor = isDark ? const Color(0xFF450A0A) : const Color(0xFFFEF2F2);
-        borderColor = const Color(0xFFEF4444).withOpacity(0.3);
+        borderColor = const Color(0xFFE15C74).withOpacity(0.3);
         break;
       case ToastVariant.info:
         icon = Icons.info_outline;

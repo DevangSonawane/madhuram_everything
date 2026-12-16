@@ -88,31 +88,204 @@ String normalizeRouteForAccess(String route) {
   return '/dashboard';
 }
 
+// ---------------------------------------------------------------------------
+// Permission model shared with the React web app (AppContext.jsx).
+//
+// * Admin roles (admin / super_admin / site_admin) can do everything.
+// * Every user can VIEW every project page (view is compulsory for all).
+// * Admin-only modules (user management, access control, live location) need
+//   an explicit grant from the admin.
+// * Create / edit / delete / approve actions need an explicit function grant
+//   from the admin in Access Control. Nothing is granted by default.
+// ---------------------------------------------------------------------------
+
+String _normalizedRole(Map<String, dynamic>? user) {
+  final raw = (user?['role'] ?? user?['designation'] ?? user?['user_type'] ?? '')
+      .toString()
+      .trim()
+      .toLowerCase();
+  return raw.replaceAll(RegExp(r'[\s-]+'), '_');
+}
+
+bool isAdminUser(Map<String, dynamic>? user) {
+  final role = _normalizedRole(user);
+  return role == 'admin' || role == 'super_admin' || role == 'site_admin';
+}
+
+bool isPoOfficerUser(Map<String, dynamic>? user) =>
+    _normalizedRole(user) == 'po_officer';
+
+String normalizePermissionKey(String value) {
+  return value
+      .trim()
+      .toLowerCase()
+      .replaceAll(RegExp(r':[^/]+'), 'id')
+      .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+      .replaceAll(RegExp(r'^_+|_+$'), '');
+}
+
+bool _permissionValue(dynamic value) {
+  if (value is bool) return value;
+  if (value is num) return value != 0;
+  if (value is Map) {
+    for (final key in const [
+      'has_access',
+      'hasAccess',
+      'allowed',
+      'enabled',
+      'access',
+      'value',
+    ]) {
+      if (value.containsKey(key)) return _permissionValue(value[key]);
+    }
+    return value.isNotEmpty;
+  }
+  if (value is String) {
+    final v = value.trim().toLowerCase();
+    return v == 'true' || v == '1' || v == 'yes';
+  }
+  return value != null;
+}
+
+/// Same matching rules as the web `findPermission`: keys are normalised and a
+/// trailing "s" is ignored, and `x_y` also matches `prefix_x_y`. When several
+/// stored keys match, any granted one wins.
+bool? findPermission(Map? map, List<String> keys) {
+  if (map == null || map.isEmpty) return null;
+  String comparable(String v) => v.endsWith('s') ? v.substring(0, v.length - 1) : v;
+  final requested = keys
+      .map(normalizePermissionKey)
+      .where((k) => k.isNotEmpty)
+      .map(comparable)
+      .toList();
+  bool? result;
+  map.forEach((key, value) {
+    final entry = comparable(normalizePermissionKey(key.toString()));
+    final matches = requested.any(
+      (candidate) => entry == candidate || entry.endsWith('_$candidate'),
+    );
+    if (!matches) return;
+    final granted = _permissionValue(value);
+    if (granted) {
+      result = true;
+    } else {
+      result ??= false;
+    }
+  });
+  return result;
+}
+
+Map? _accessMap(Map<String, dynamic>? user, String kind) {
+  final accessControl = user?['access_control'];
+  if (accessControl is! Map) return null;
+  final map = accessControl[kind];
+  return map is Map ? map : null;
+}
+
+const pagePermissionAliases = <String, List<String>>{
+  'projects': ['projects', 'project'],
+  'dashboard': ['dashboard', 'project_dashboard', 'projects_id'],
+  'boq': ['boq', 'boq_management'],
+  'samples': ['samples', 'sample_management'],
+  'installations': ['installations', 'installation_management'],
+  'billing': ['billing', 'bills', 'billing_management'],
+  'purchase_requests': ['purchase_requests', 'purchase_request'],
+  'vendor_comparison': ['vendor_comparison', 'vendor_comparisons', 'selected_vendors'],
+  'purchase_orders': ['purchase_orders', 'purchase_order'],
+  'delivery_challans': [
+    'delivery_challans',
+    'delivery_challan',
+    'delivery_challan_management',
+    'challans',
+    'challan',
+    'dc',
+  ],
+  'mir': ['mir', 'mirs'],
+  'itr': ['itr', 'itrs'],
+  'vendors': ['vendors', 'vendor_management'],
+  'attendance': ['attendance'],
+  'live_location': ['live_location', 'location_tracking'],
+  'inventory': ['inventory', 'add_inventory'],
+  'search': ['search'],
+  'activity_history': ['activity_history', 'history'],
+  'notifications': ['notifications'],
+  'user_management': ['user_management', 'users'],
+  'access_control': ['access_control'],
+};
+
+/// Modules that only the admin (or users the admin granted) can open.
+const adminOnlyModules = <String>{'user_management', 'access_control', 'live_location'};
+
+/// Whether the user may open a module (web `hasPlatformAccess`). Regular
+/// project pages are viewable by everyone.
+bool canViewModule(Map<String, dynamic>? user, String moduleKey) {
+  if (isAdminUser(user)) return true;
+  if (!adminOnlyModules.contains(moduleKey)) return true;
+  final aliases = pagePermissionAliases[moduleKey] ?? [moduleKey];
+  final granted = findPermission(_accessMap(user, 'pages'), aliases);
+  return granted ?? false;
+}
+
+/// Whether the user may perform a create / edit / delete / approve action.
+/// Pass every alias the web app uses for that action.
+bool canPerform(Map<String, dynamic>? user, List<String> keys) {
+  if (keys.isEmpty) return true;
+  if (isAdminUser(user)) return true;
+  if (isPoOfficerUser(user) &&
+      keys.any((k) => normalizePermissionKey(k).startsWith('vendor_comparison'))) {
+    return true;
+  }
+  return findPermission(_accessMap(user, 'functions'), keys) ?? false;
+}
+
+/// Standard action aliases, matching the keys the web app checks.
+List<String> actionKeys(String module, String action) {
+  // module: singular entity key, e.g. 'sample', 'purchase_request'.
+  final verbs = switch (action) {
+    'create' => ['add', 'create', 'new'],
+    'edit' => ['edit', 'update'],
+    'delete' => ['delete', 'remove'],
+    'approve' => ['approve', 'finalize', 'status'],
+    _ => [action],
+  };
+  final plural = '${module}s';
+  return [
+    for (final v in verbs) ...[
+      '${module}_$v',
+      '${v}_$module',
+      '${plural}_$v',
+      '$plural.$v',
+      '$module.$v',
+    ],
+  ];
+}
+
+bool canCreate(Map<String, dynamic>? user, String module, [List<String> extra = const []]) =>
+    canPerform(user, [...actionKeys(module, 'create'), ...extra]);
+bool canEdit(Map<String, dynamic>? user, String module, [List<String> extra = const []]) =>
+    canPerform(user, [...actionKeys(module, 'edit'), ...extra]);
+bool canDelete(Map<String, dynamic>? user, String module, [List<String> extra = const []]) =>
+    canPerform(user, [...actionKeys(module, 'delete'), ...extra]);
+bool canApprove(Map<String, dynamic>? user, String module, [List<String> extra = const []]) =>
+    canPerform(user, [...actionKeys(module, 'approve'), ...extra]);
+
+const _routeModules = <String, String>{
+  '/users': 'user_management',
+  '/user-management': 'user_management',
+  '/access-control': 'access_control',
+  '/live-location': 'live_location',
+};
+
 bool hasPageAccess(Map<String, dynamic>? user, String? pagePath) {
   if (pagePath == null || pagePath.isEmpty) return true;
-  if (user?['role'] == 'admin') return true;
-  if (alwaysAllowedPagePaths.contains(pagePath)) return true;
-
-  final accessControl = user?['access_control'];
-  if (accessControl is! Map) return false;
-  final pages = accessControl['pages'];
-  if (pages is! Map) return false;
-  if (!pages.containsKey(pagePath)) return false;
-
-  return pages[pagePath] == true;
+  final module = _routeModules[pagePath];
+  if (module != null) return canViewModule(user, module);
+  return true;
 }
 
 bool hasFunctionAccess(Map<String, dynamic>? user, String? functionKey) {
   if (functionKey == null || functionKey.isEmpty) return true;
-  if (user?['role'] == 'admin') return true;
-
-  final accessControl = user?['access_control'];
-  if (accessControl is! Map) return false;
-  final functions = accessControl['functions'];
-  if (functions is! Map) return false;
-  if (!functions.containsKey(functionKey)) return false;
-
-  return functions[functionKey] == true;
+  return canPerform(user, [functionKey]);
 }
 
 String? primaryFunctionKeyForPage(String? pagePath) {
@@ -130,12 +303,10 @@ String? primaryFunctionKeyForPage(String? pagePath) {
 
 bool hasRouteAccess(Map<String, dynamic>? user, String? route) {
   if (route == null || route.isEmpty) return true;
-
-  final normalizedRoute = normalizeRouteForAccess(route);
-  if (!hasPageAccess(user, normalizedRoute)) return false;
-  if (alwaysAllowedPagePaths.contains(normalizedRoute)) return true;
-
-  final functionKey = primaryFunctionKeyForPage(normalizedRoute);
-  if (functionKey == null) return true;
-  return hasFunctionAccess(user, functionKey);
+  for (final entry in _routeModules.entries) {
+    if (route == entry.key || route.startsWith('${entry.key}/')) {
+      return canViewModule(user, entry.value);
+    }
+  }
+  return true;
 }

@@ -46,7 +46,7 @@ class AuditLog {
       case 'UPDATE':
         return const Color(0xFFF59E0B); // amber
       case 'DELETE':
-        return const Color(0xFFEF4444); // red
+        return const Color(0xFFE15C74); // red
       default:
         return AppTheme.primaryColor;
     }
@@ -165,9 +165,8 @@ class _AuditLogsPageFullState extends State<AuditLogsPageFull> {
                   children: [
                     Text(
                       'Audit Logs',
-                      style: TextStyle(
-                        fontSize: responsive.value(mobile: 22, tablet: 26, desktop: 28),
-                        fontWeight: FontWeight.bold,
+                      style: AppTheme.display(
+                        size: responsive.value(mobile: 22, tablet: 26, desktop: 28),
                         color: isDark ? AppTheme.darkForeground : AppTheme.lightForeground,
                       ),
                       overflow: TextOverflow.ellipsis,
@@ -415,9 +414,8 @@ class _AuditLogsPageFullState extends State<AuditLogsPageFull> {
             const SizedBox(height: 24),
             Text(
               'No activities found',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
+              style: AppTheme.display(
+                size: 18,
                 color: isDark ? AppTheme.darkForeground : AppTheme.lightForeground,
               ),
             ),

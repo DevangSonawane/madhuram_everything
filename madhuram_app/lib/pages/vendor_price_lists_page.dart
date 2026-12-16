@@ -350,11 +350,10 @@ class _VendorPriceListsPageState extends State<VendorPriceListsPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'Vendor Price Lists',
-                        style: TextStyle(
-                          fontSize: 26,
-                          fontWeight: FontWeight.w800,
+                        style: AppTheme.display(
+                          size: 26,
                         ),
                       ),
                       const SizedBox(height: 6),

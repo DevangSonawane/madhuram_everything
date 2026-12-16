@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../theme/app_theme.dart';
 
 /// Input component matching shadcn/ui Input
@@ -53,16 +54,10 @@ class MadInput extends StatelessWidget {
       children: [
         if (labelText != null) ...[
           Text(
-            labelText!,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
-              color: isDark
-                  ? AppTheme.darkForeground
-                  : AppTheme.lightForeground,
-            ),
+            labelText!.toUpperCase(),
+            style: AppTheme.label(isDark),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
         ],
         TextField(
           controller: controller,
@@ -125,9 +120,20 @@ class MadSearchInput extends StatelessWidget {
     }) {
       return InputDecoration(
         hintText: hintText,
+        hintStyle: TextStyle(
+          fontSize: 14,
+          color: (isDark
+                  ? AppTheme.darkMutedForeground
+                  : AppTheme.lightMutedForeground)
+              .withValues(alpha: 0.75),
+        ),
+        prefixIconConstraints: const BoxConstraints(
+          minWidth: 40,
+          minHeight: 46,
+        ),
         prefixIcon: Icon(
-          Icons.search,
-          size: 18,
+          LucideIcons.search,
+          size: 16,
           color: isDark
               ? AppTheme.darkMutedForeground
               : AppTheme.lightMutedForeground,
@@ -153,21 +159,24 @@ class MadSearchInput extends StatelessWidget {
         ),
         contentPadding: const EdgeInsets.symmetric(vertical: 0),
         filled: true,
-        fillColor: (isDark ? AppTheme.darkMuted : AppTheme.lightMuted)
-            .withValues(alpha: 0.5),
+        fillColor: isDark ? AppTheme.darkCard : AppTheme.lightCard,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(9999),
-          borderSide: const BorderSide(width: 1, color: Colors.transparent),
+          borderRadius: BorderRadius.circular(8),
+          borderSide: BorderSide(
+            color: isDark ? AppTheme.darkBorder : AppTheme.lightBorder,
+          ),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(9999),
-          borderSide: const BorderSide(width: 1, color: Colors.transparent),
+          borderRadius: BorderRadius.circular(8),
+          borderSide: BorderSide(
+            color: isDark ? AppTheme.darkBorder : AppTheme.lightBorder,
+          ),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(9999),
+          borderRadius: BorderRadius.circular(8),
           borderSide: BorderSide(
             width: 1,
-            color: AppTheme.primaryColor.withValues(alpha: 0.2),
+            color: AppTheme.brand400,
           ),
         ),
       );
@@ -199,6 +208,6 @@ class MadSearchInput extends StatelessWidget {
             },
           );
 
-    return SizedBox(width: width ?? 320, height: 40, child: child);
+    return SizedBox(width: width ?? 320, height: 44, child: child);
   }
 }

@@ -44,15 +44,19 @@ class AppHeader extends StatelessWidget {
       top: true,
       bottom: false,
       child: Container(
-        height: responsive.value(mobile: 64, tablet: 72, desktop: 80),
+        height: 64,
         padding: EdgeInsets.only(
-          top: responsive.value(mobile: 4, tablet: 6, desktop: 8),
           left: responsive.value(mobile: 12, tablet: 20, desktop: 32),
           right: responsive.value(mobile: 12, tablet: 20, desktop: 32),
         ),
         decoration: BoxDecoration(
           color: (isDark ? AppTheme.darkBackground : AppTheme.lightBackground)
-              .withOpacity(0.8),
+              .withValues(alpha: 0.85),
+          border: Border(
+            bottom: BorderSide(
+              color: isDark ? AppTheme.darkBorder : AppTheme.lightBorder,
+            ),
+          ),
         ),
         child: Row(
           children: [
@@ -78,7 +82,7 @@ class AppHeader extends StatelessWidget {
                   color: isDark
                       ? AppTheme.darkMutedForeground
                       : AppTheme.lightMutedForeground,
-                  size: responsive.isMobile ? 20 : 24,
+                  size: 22,
                 ),
               ),
 
@@ -213,19 +217,22 @@ class AppHeader extends StatelessWidget {
               ),
               if (unreadCount > 0)
                 Positioned(
-                  right: -2,
-                  top: -2,
+                  right: -10,
+                  top: -8,
                   child: Container(
-                    width: 8,
-                    height: 8,
+                    constraints: const BoxConstraints(minWidth: 18),
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                     decoration: BoxDecoration(
-                      color: Colors.red,
-                      borderRadius: BorderRadius.circular(4),
-                      border: Border.all(
-                        color: isDark
-                            ? AppTheme.darkBackground
-                            : AppTheme.lightBackground,
-                        width: 2,
+                      color: AppTheme.lightDestructive,
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                    child: Text(
+                      unreadCount > 99 ? '99+' : '$unreadCount',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
                       ),
                     ),
                   ),
@@ -254,11 +261,7 @@ class AppHeader extends StatelessWidget {
             .join()
             .toUpperCase();
 
-        final avatarSize = responsive.value(
-          mobile: 28.0,
-          tablet: 30.0,
-          desktop: 32.0,
-        );
+        const avatarSize = 36.0;
 
         return PopupMenuButton<String>(
           offset: Offset(
@@ -270,21 +273,16 @@ class AppHeader extends StatelessWidget {
             width: avatarSize,
             height: avatarSize,
             decoration: BoxDecoration(
-              color: AppTheme.primaryColor.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(avatarSize / 2),
-              border: Border.all(color: Colors.transparent, width: 2),
+              color: isDark ? AppTheme.brand600 : AppTheme.lightForeground,
+              shape: BoxShape.circle,
             ),
             child: Center(
               child: Text(
                 initials,
                 style: TextStyle(
-                  fontSize: responsive.value(
-                    mobile: 10,
-                    tablet: 11,
-                    desktop: 12,
-                  ),
+                  fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: AppTheme.primaryColor,
+                  color: Colors.white,
                 ),
               ),
             ),
@@ -374,15 +372,7 @@ class AppHeader extends StatelessWidget {
           ],
           onSelected: (value) async {
             if (value == 'logout') {
-              await PushNotificationService.instance.handleLogout();
-              await LocationTrackingService.instance.handleLogout();
-              await AuthStorage.clear();
-              if (!context.mounted) return;
-              context.riverpodContainer.read(authSessionProvider.notifier).clear();
-              context.riverpodContainer.read(projectSessionProvider.notifier).clear();
-              context.riverpodContainer.read(themeSessionProvider.notifier).clear();
-              context.riverpodContainer.read(notificationSessionProvider.notifier).clear();
-              context.appGo('/login');
+              await signOut(context);
             } else if (value == 'profile' || value == 'settings') {
               context.appPush('/profile');
             }
@@ -552,4 +542,18 @@ class AppHeader extends StatelessWidget {
       },
     );
   }
+}
+
+/// Ends the session on this device and returns to the sign-in page.
+Future<void> signOut(BuildContext context) async {
+  // The drawer that asked for this may close first, so keep what is needed.
+  final container = context.riverpodContainer;
+  await PushNotificationService.instance.handleLogout();
+  await LocationTrackingService.instance.handleLogout();
+  await AuthStorage.clear();
+  container.read(authSessionProvider.notifier).clear();
+  container.read(projectSessionProvider.notifier).clear();
+  container.read(themeSessionProvider.notifier).clear();
+  container.read(notificationSessionProvider.notifier).clear();
+  if (context.mounted) context.appGo('/login');
 }

@@ -151,9 +151,8 @@ class _QuotesPreviewPageState extends State<QuotesPreviewPage> {
                   Expanded(
                     child: Text(
                       'Quotation Preview',
-                      style: TextStyle(
-                        fontSize: responsive.value(mobile: 22, tablet: 26, desktop: 28),
-                        fontWeight: FontWeight.w800,
+                      style: AppTheme.display(
+                        size: responsive.value(mobile: 22, tablet: 26, desktop: 28),
                         color: isDark ? AppTheme.darkForeground : AppTheme.lightForeground,
                       ),
                     ),
@@ -174,7 +173,7 @@ class _QuotesPreviewPageState extends State<QuotesPreviewPage> {
                     padding: const EdgeInsets.all(16),
                     child: Row(
                       children: [
-                        const Icon(LucideIcons.triangleAlert, color: Color(0xFFDC2626)),
+                        const Icon(LucideIcons.triangleAlert, color: Color(0xFFC43F58)),
                         const SizedBox(width: 10),
                         Expanded(child: Text(_error!)),
                       ],
@@ -202,9 +201,8 @@ class _QuotesPreviewPageState extends State<QuotesPreviewPage> {
                             Expanded(
                               child: Text(
                                 'Quotation #${quote['quotation_no']?.toString() ?? '-'}',
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w800,
+                                style: AppTheme.display(
+                                  size: 16,
                                 ),
                               ),
                             ),
@@ -243,9 +241,8 @@ class _QuotesPreviewPageState extends State<QuotesPreviewPage> {
                       children: [
                         Text(
                           'Items (${items.length})',
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
+                          style: AppTheme.display(
+                            size: 16,
                           ),
                         ),
                         const SizedBox(height: 10),

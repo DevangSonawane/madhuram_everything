@@ -21,6 +21,7 @@ import 'services/access_control_store.dart';
 import 'providers/legacy_session_providers.dart';
 import 'store/app_state.dart';
 import 'utils/state_signature.dart';
+import 'utils/access_control.dart' show canPerform, actionKeys;
 
 // Theme
 import 'theme/app_theme.dart';
@@ -34,6 +35,7 @@ import 'pages/project_selection_page.dart';
 import 'pages/dashboard_page.dart';
 import 'pages/attendance_page.dart';
 import 'pages/my_attendance_page.dart';
+import 'pages/attendance_register_page.dart';
 import 'pages/quotes_list_page.dart';
 import 'pages/boq_page.dart';
 import 'pages/profile_page.dart';
@@ -49,33 +51,40 @@ import 'pages/returns_page.dart';
 import 'pages/quotes_search_page.dart';
 
 // Procurement Module
+import 'pages/purchase_request_form_page.dart';
 import 'pages/purchase_requests_page.dart';
 import 'pages/vendor_comparison_page.dart';
-import 'pages/purchase_orders_page_full.dart';
-import 'pages/vendors_page_full.dart';
-import 'pages/vendor_create_page.dart';
+import 'pages/purchase_orders_page.dart';
+import 'pages/vendors_page.dart';
 import 'pages/vendor_price_lists_page.dart';
 import 'pages/vendor_price_list_create_page.dart';
 import 'pages/vendor_price_list_view_page.dart';
 import 'pages/vendor_view_price_page.dart';
-import 'pages/samples_page.dart';
-import 'pages/sample_create_page.dart';
+import 'pages/quantity_form_page.dart';
+import 'pages/quantity_list_page.dart';
 import 'pages/sample_preview_page.dart';
-import 'pages/sample_edit_page.dart';
 
 // Delivery & Inspection Module
 import 'pages/challans_page.dart';
-import 'pages/new_challan_page.dart';
-import 'pages/challan_items_detail_page.dart';
-import 'pages/challan_detail_page.dart';
+import 'pages/challan_form_page.dart';
 import 'pages/mer_page.dart';
-import 'pages/mir_page_full.dart';
-import 'pages/mir_create_page.dart';
+import 'pages/mir_page.dart';
+import 'pages/mir_form_page.dart';
 import 'pages/itr_page_full.dart';
 
 // Project Management Module
 // import 'pages/mas_page.dart';
-import 'pages/billing_page.dart';
+// Old invoice screen (pages/billing_page.dart) replaced by RA billing.
+
+// Screens ported from the web app
+import 'pages/vendor_comparisons_page.dart';
+import 'pages/ra_billing_page.dart';
+import 'pages/live_location_page.dart';
+import 'pages/activity_history_page.dart';
+import 'pages/notifications_page.dart';
+import 'pages/search_page.dart';
+import 'pages/user_management_page.dart';
+import 'pages/access_control_page.dart';
 
 // Reporting & Admin Module
 import 'pages/documents_page.dart';
@@ -99,6 +108,18 @@ String? _projectSelectionRedirect({
   final isRoot = location == '/';
   final isLogin = location == '/login';
   final isProjects = location == '/projects';
+  // Global pages (like the web app's "Global" sidebar section) work without a
+  // selected project.
+  const globalRoutes = {
+    '/live-location',
+    '/attendance/register',
+    '/user-management',
+    '/access-control',
+    '/notifications',
+    '/search',
+    '/profile',
+    '/settings',
+  };
 
   if (!isLoggedIn) {
     if (isLogin) return null;
@@ -114,7 +135,24 @@ String? _projectSelectionRedirect({
   }
 
   if (!hasProject) {
-    return isProjects ? null : '/projects';
+    return isProjects || globalRoutes.contains(location) ? null : '/projects';
+  }
+
+  // Create / edit screens need the admin's permission (Access Control).
+  const guardedRoutes = <String, (String, String, String)>{
+    '/purchase-requests/create': ('purchase_request', 'create', '/purchase-requests'),
+    '/samples/create': ('sample', 'create', '/samples'),
+    '/samples/edit': ('sample', 'edit', '/samples'),
+    '/vendors/new': ('vendor', 'create', '/vendors'),
+    '/vendors/price-lists/create': ('vendor', 'create', '/vendors'),
+    '/challans/new': ('challan', 'create', '/challans'),
+    '/mir/create': ('mir', 'create', '/mir'),
+    '/itr/create': ('itr', 'create', '/itr'),
+  };
+  final guard = guardedRoutes[location];
+  if (guard != null &&
+      !canPerform(auth.user, actionKeys(guard.$1, guard.$2))) {
+    return guard.$3;
   }
 
   return null;
@@ -173,10 +211,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/attendance/my',
         builder: (context, state) => const MyAttendancePage(),
       ),
+      GoRoute(
+        path: '/attendance/register',
+        builder: (context, state) => const AttendanceRegisterPage(),
+      ),
       GoRoute(path: '/boq', builder: (context, state) => const BOQPage()),
       GoRoute(
         path: '/samples',
-        builder: (context, state) => const SamplesPageFull(),
+        builder: (context, state) => const QuantityListPage.samples(),
       ),
       GoRoute(
         path: '/projects/quotes/add',
@@ -188,23 +230,59 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/purchase-requests/create',
-        builder: (context, state) => const PurchaseRequestCreatePage(),
+        builder: (context, state) => const PurchaseRequestFormPage(),
       ),
       GoRoute(
         path: '/vendor-comparison',
+        builder: (context, state) => const VendorComparisonsPage(),
+      ),
+      GoRoute(
+        path: '/vendor-comparison/selected-vendors',
+        builder: (context, state) => const SelectedVendorsPage(),
+      ),
+      GoRoute(
+        path: '/vendor-comparison/price-lists',
         builder: (context, state) => const VendorComparisonPageFull(),
       ),
       GoRoute(
+        path: '/installations',
+        builder: (context, state) => const QuantityListPage.installations(),
+      ),
+      GoRoute(
+        path: '/live-location',
+        builder: (context, state) => const LiveLocationPage(),
+      ),
+      GoRoute(
+        path: '/activity-history',
+        builder: (context, state) => const ActivityHistoryPage(),
+      ),
+      GoRoute(
+        path: '/notifications',
+        builder: (context, state) => const NotificationsPage(),
+      ),
+      GoRoute(
+        path: '/search',
+        builder: (context, state) => const SearchPage(),
+      ),
+      GoRoute(
+        path: '/user-management',
+        builder: (context, state) => const UserManagementPage(),
+      ),
+      GoRoute(
+        path: '/access-control',
+        builder: (context, state) => const AccessControlPage(),
+      ),
+      GoRoute(
         path: '/purchase-orders',
-        builder: (context, state) => const PurchaseOrdersPageFull(),
+        builder: (context, state) => const PurchaseOrdersPage(),
       ),
       GoRoute(
         path: '/vendors',
-        builder: (context, state) => const VendorsPageFull(),
+        builder: (context, state) => const VendorsPage(),
       ),
       GoRoute(
         path: '/vendors/new',
-        builder: (context, state) => const VendorCreatePage(),
+        builder: (context, state) => const VendorFormPage(),
       ),
       GoRoute(
         path: '/challans',
@@ -212,13 +290,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/challans/new',
-        builder: (context, state) => const NewChallanPage(),
+        builder: (context, state) => const ChallanFormPage(),
       ),
       GoRoute(path: '/mer', builder: (context, state) => const MERPageFull()),
-      GoRoute(path: '/mir', builder: (context, state) => const MIRPageFull()),
+      GoRoute(path: '/mir', builder: (context, state) => const MIRPage()),
       GoRoute(
         path: '/mir/create',
-        builder: (context, state) => const MIRCreatePage(),
+        builder: (context, state) {
+          final args = state.extra is Map ? state.extra as Map : const {};
+          return MirFormPage(challanNo: '${args['challan'] ?? ''}');
+        },
       ),
       GoRoute(
         path: '/itr',
@@ -231,7 +312,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/billing',
-        builder: (context, state) => const BillingPageFull(),
+        builder: (context, state) => const RaBillingPage(),
       ),
       GoRoute(
         path: '/stock-areas',
@@ -293,18 +374,21 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/profile',
         builder: (context, state) => const ProfilePage(),
       ),
-      GoRoute(path: '/users', builder: (context, state) => const ProfilePage()),
+      GoRoute(
+        path: '/users',
+        builder: (context, state) => const UserManagementPage(),
+      ),
       GoRoute(
         path: '/settings',
         builder: (context, state) => const ProfilePage(),
       ),
       GoRoute(
         path: '/purchase-orders/preview',
-        builder: (context, state) => const PurchaseOrdersPageFull(),
+        builder: (context, state) => const PurchaseOrdersPage(),
       ),
       GoRoute(
         path: '/mir/preview',
-        builder: (context, state) => const MIRPageFull(),
+        builder: (context, state) => const MIRPage(),
       ),
       GoRoute(
         path: '/itr/preview',
@@ -314,37 +398,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/challans/detail',
         builder: (context, state) =>
             ChallanDetailPage(challanId: (state.extra as String?) ?? ''),
-      ),
-      GoRoute(
-        path: '/challans/new/details',
-        builder: (context, state) {
-          final args = state.extra as Map<String, dynamic>? ?? {};
-          final poRaw = args['poItems'];
-          final deliveryRaw = args['deliveryItems'];
-
-          List<Map<String, String>> mapItems(dynamic raw) {
-            if (raw is! List) return const [];
-            return raw
-                .whereType<Map>()
-                .map((item) => Map<String, dynamic>.from(item))
-                .map(
-                  (item) => {
-                    'name': item['name']?.toString() ?? '',
-                    'description': item['description']?.toString() ?? '',
-                    'width': item['width']?.toString() ?? '',
-                    'length': item['length']?.toString() ?? '',
-                    'quantity': item['quantity']?.toString() ?? '',
-                    'price': item['price']?.toString() ?? '',
-                  },
-                )
-                .toList();
-          }
-
-          return ChallanItemsDetailPage(
-            poItems: mapItems(poRaw),
-            deliveryItems: mapItems(deliveryRaw),
-          );
-        },
       ),
       GoRoute(
         path: '/projects/inventory/item-history',
@@ -360,12 +413,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/samples/edit',
         builder: (context, state) =>
-            SampleEditPage(sampleId: (state.extra as String?) ?? ''),
+            QuantityFormPage.sample(id: (state.extra as String?) ?? ''),
       ),
       GoRoute(
         path: '/samples/create',
-        builder: (context, state) =>
-            SampleCreatePage(initialProjectId: (state.extra as String?) ?? ''),
+        builder: (context, state) => const QuantityFormPage.sample(),
       ),
       GoRoute(
         path: '/vendors/price-lists',
@@ -456,18 +508,39 @@ Future<void> _bootstrapAfterRun() async {
   // so a slow network call cannot keep the splash/logo screen stuck.
   await _restoreAuthState();
   debugPrint('[Main] Auth state restore complete');
-  await AuthRefreshService.instance.initialize(appProviderContainer);
-  debugPrint('[Main] Auth refresh service initialized');
-  await NotificationService.instance.initialize(appProviderContainer);
-  debugPrint('[Main] Notification service initialized');
+  // Live location first: it must not wait on (or die with) the push / reminder
+  // setup below, which can block on permission dialogs or slow network calls.
+  // Each service is isolated so one failure cannot stop the others.
+  await _initService(
+    'Location tracking',
+    () => LocationTrackingService.instance.initialize(appProviderContainer),
+  );
+  await _initService(
+    'Auth refresh',
+    () => AuthRefreshService.instance.initialize(appProviderContainer),
+  );
+  await _initService(
+    'Notification',
+    () => NotificationService.instance.initialize(appProviderContainer),
+  );
   PushNotificationService.instance.setNavigatorKey(appNavigatorKey);
-  await PushNotificationService.instance.initialize(appProviderContainer);
-  debugPrint('[Main] Push notification service initialized');
-  await AttendanceReminderService.instance.initialize(appProviderContainer);
-  debugPrint('[Main] Attendance reminder service initialized');
-  // Resumes live location sharing if the user is still checked in.
-  await LocationTrackingService.instance.initialize(appProviderContainer);
-  debugPrint('[Main] Location tracking service initialized');
+  await _initService(
+    'Push notification',
+    () => PushNotificationService.instance.initialize(appProviderContainer),
+  );
+  await _initService(
+    'Attendance reminder',
+    () => AttendanceReminderService.instance.initialize(appProviderContainer),
+  );
+}
+
+Future<void> _initService(String name, Future<void> Function() init) async {
+  try {
+    await init();
+    debugPrint('[Main] $name service initialized');
+  } catch (e, st) {
+    debugPrint('[Main] $name service failed to initialize: $e\n$st');
+  }
 }
 
 /// Restore authentication state from storage.

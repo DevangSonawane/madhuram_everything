@@ -487,9 +487,8 @@ class _VendorPriceListViewPageState extends State<VendorPriceListViewPage> {
                       padding: const EdgeInsets.all(14),
                       child: Text(
                         '$vendorName • Price List Detail',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
+                        style: AppTheme.display(
+                          size: 16,
                           color: isDark
                               ? AppTheme.darkMutedForeground
                               : AppTheme.lightMutedForeground,
@@ -506,11 +505,10 @@ class _VendorPriceListViewPageState extends State<VendorPriceListViewPage> {
                         children: [
                           Row(
                             children: [
-                              const Text(
+                              Text(
                                 'Manual Item Entry',
-                                style: TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w700,
+                                style: AppTheme.display(
+                                  size: 18,
                                 ),
                               ),
                               const Spacer(),

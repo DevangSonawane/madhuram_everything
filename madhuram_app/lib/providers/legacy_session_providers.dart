@@ -1,3 +1,4 @@
+import '../utils/access_control.dart' show isAdminUser;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../store/app_state.dart';
@@ -26,7 +27,7 @@ class AuthSessionView {
   String? get userEmail => user?['email'] as String?;
   String? get userPhone => user?['phone']?.toString() ?? user?['phone_number']?.toString();
   String? get userRole => user?['role'] as String?;
-  bool get isAdmin => userRole == 'admin';
+  bool get isAdmin => isAdminUser(user);
 }
 
 class ProjectSessionView {

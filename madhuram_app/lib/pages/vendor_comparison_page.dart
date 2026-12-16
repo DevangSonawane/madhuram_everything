@@ -351,7 +351,7 @@ class _VendorComparisonPageFullState extends State<VendorComparisonPageFull> {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFEF4444).withValues(alpha: 0.4)),
+        border: Border.all(color: const Color(0xFFE15C74).withValues(alpha: 0.4)),
         color: (isDark ? const Color(0xFF7F1D1D) : const Color(0xFFFEF2F2))
             .withValues(alpha: 0.7),
       ),
@@ -458,9 +458,8 @@ class _VendorComparisonPageFullState extends State<VendorComparisonPageFull> {
                   children: [
                     Text(
                       group.displayName,
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
+                      style: AppTheme.display(
+                        size: 18,
                         color: isDark
                             ? AppTheme.darkForeground
                             : AppTheme.lightForeground,

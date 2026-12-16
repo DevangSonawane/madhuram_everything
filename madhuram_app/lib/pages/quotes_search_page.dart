@@ -131,11 +131,10 @@ class _QuotesSearchPageState extends State<QuotesSearchPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'Search Inventory',
-                        style: TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w800,
+                        style: AppTheme.display(
+                          size: 28,
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -165,11 +164,10 @@ class _QuotesSearchPageState extends State<QuotesSearchPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Search',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
+                      style: AppTheme.display(
+                        size: 18,
                       ),
                     ),
                     const SizedBox(height: 4),
