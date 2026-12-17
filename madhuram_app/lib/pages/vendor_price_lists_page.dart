@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../components/layout/main_layout.dart';
+import '../components/parity/parity_kit.dart';
 import '../components/ui/components.dart';
 import '../models/vendor.dart';
 import '../models/vendor_price_list.dart';
@@ -218,18 +219,19 @@ class _VendorPriceListsPageState extends State<VendorPriceListsPage> {
                     ],
                   ),
                 ),
-                SizedBox(
-                  width: 160,
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 160, minWidth: 120),
                   child: DropdownButtonFormField<String>(
                     initialValue: row.status.isEmpty
                         ? 'active'
                         : row.status.toLowerCase(),
+                    isExpanded: true,
                     decoration: const InputDecoration(isDense: true),
                     items: _statusOptions
                         .map(
                           (status) => DropdownMenuItem<String>(
                             value: status,
-                            child: Text(_toTitle(status)),
+                            child: Text(_toTitle(status), overflow: TextOverflow.ellipsis),
                           ),
                         )
                         .toList(),
@@ -388,47 +390,23 @@ class _VendorPriceListsPageState extends State<VendorPriceListsPage> {
                   ),
                 ),
                 const SizedBox(height: 14),
-                LayoutBuilder(
-                  builder: (context, statConstraints) {
-                    const spacing = 10.0;
-                    final rawWidth =
-                        (statConstraints.maxWidth - (spacing * 2)) / 3;
-                    final cardWidth = rawWidth.clamp(96.0, 180.0);
-                    const cardHeight = 92.0;
-
-                    return Wrap(
-                      spacing: spacing,
-                      runSpacing: spacing,
-                      children: [
-                        SizedBox(
-                          width: cardWidth,
-                          height: cardHeight,
-                          child: StatCard(
-                            title: 'Total Versions',
-                            value: _priceLists.length.toString(),
-                          ),
-                        ),
-                        SizedBox(
-                          width: cardWidth,
-                          height: cardHeight,
-                          child: StatCard(
-                            title: 'Total Items',
-                            value: _totalItems.toString(),
-                          ),
-                        ),
-                        SizedBox(
-                          width: cardWidth,
-                          height: cardHeight,
-                          child: StatCard(
-                            title: 'Latest Version',
-                            value: _priceLists.isNotEmpty
-                                ? _priceLists.first.versionName
-                                : '-',
-                          ),
-                        ),
-                      ],
-                    );
-                  },
+                ParityStatGrid(
+                  children: [
+                    ParityStat(
+                      label: 'Total Versions',
+                      value: _priceLists.length.toString(),
+                    ),
+                    ParityStat(
+                      label: 'Total Items',
+                      value: _totalItems.toString(),
+                    ),
+                    ParityStat(
+                      label: 'Latest Version',
+                      value: _priceLists.isNotEmpty
+                          ? _priceLists.first.versionName
+                          : '-',
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 14),
                 MadCard(

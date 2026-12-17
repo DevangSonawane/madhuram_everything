@@ -259,10 +259,7 @@ class _InventoryHistoryPageState extends State<InventoryHistoryPage> {
 
   String get _pageLabel {
     final totalPages = (_pagination['total_pages'] ?? 1).toString();
-    final apiTotal = _pagination['total'] ?? _history.length;
-    final totalRecords = _history.isNotEmpty && _history.length < apiTotal
-        ? _history.length
-        : apiTotal;
+    final totalRecords = _pagination['total'] ?? _history.length;
     final current = _pagination['current_page'] ?? _page;
     return 'Page $current of $totalPages | Total $totalRecords records';
   }
@@ -317,57 +314,77 @@ class _InventoryHistoryPageState extends State<InventoryHistoryPage> {
             SizedBox(
               height: responsive.value(mobile: 14, tablet: 16, desktop: 20),
             ),
-            GridView.count(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisCount: responsive.value(mobile: 2, tablet: 2, desktop: 5),
-              crossAxisSpacing: responsive.value(mobile: 8, tablet: 10, desktop: 14),
-              mainAxisSpacing: responsive.value(mobile: 8, tablet: 10, desktop: 14),
-              childAspectRatio: responsive.value(mobile: 1.8, tablet: 2.0, desktop: 2.2),
-              children: _loadingSummary
-                  ? [
-                      MadCard(
-                        child: Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Text(
-                            'Loading summary...',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: isDark
-                                  ? AppTheme.darkMutedForeground
-                                  : AppTheme.lightMutedForeground,
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final gap = responsive.value(mobile: 8.0, tablet: 10.0, desktop: 14.0);
+                final cols = responsive.value(mobile: 2, tablet: 2, desktop: 5);
+                final tiles = _loadingSummary
+                    ? [
+                        MadCard(
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Text(
+                              'Loading summary...',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: isDark
+                                    ? AppTheme.darkMutedForeground
+                                    : AppTheme.lightMutedForeground,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ]
-                  : [
-                      _summaryTile(
-                        title: 'Total Events',
-                        value: overall['total_events'] ?? 0,
-                        isDark: isDark,
-                      ),
-                      _summaryTile(
-                        title: 'Stock In',
-                        value: overall['total_stock_in'] ?? 0,
-                        isDark: isDark,
-                      ),
-                      _summaryTile(
-                        title: 'Stock Out',
-                        value: overall['total_stock_out'] ?? 0,
-                        isDark: isDark,
-                      ),
-                      _summaryTile(
-                        title: 'Items Affected',
-                        value: overall['unique_items'] ?? overall['items_affected'] ?? 0,
-                        isDark: isDark,
-                      ),
-                      _summaryTile(
-                        title: 'Active Users',
-                        value: overall['unique_users'] ?? 0,
-                        isDark: isDark,
+                      ]
+                    : [
+                        _summaryTile(
+                          title: 'Total Events',
+                          value: overall['total_events'] ?? 0,
+                          isDark: isDark,
+                        ),
+                        _summaryTile(
+                          title: 'Stock In',
+                          value: overall['total_stock_in'] ?? 0,
+                          isDark: isDark,
+                        ),
+                        _summaryTile(
+                          title: 'Stock Out',
+                          value: overall['total_stock_out'] ?? 0,
+                          isDark: isDark,
+                        ),
+                        _summaryTile(
+                          title: 'Items Affected',
+                          value: overall['unique_items'] ?? overall['items_affected'] ?? 0,
+                          isDark: isDark,
+                        ),
+                        _summaryTile(
+                          title: 'Active Users',
+                          value: overall['unique_users'] ?? 0,
+                          isDark: isDark,
+                        ),
+                      ];
+                return Column(
+                  children: [
+                    for (var i = 0; i < tiles.length; i += cols) ...[
+                      if (i > 0) SizedBox(height: gap),
+                      IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (var j = i; j < i + cols; j++) ...[
+                              if (j > i) SizedBox(width: gap),
+                              Expanded(
+                                child: j < tiles.length
+                                    ? tiles[j]
+                                    : const SizedBox.shrink(),
+                              ),
+                            ],
+                          ],
+                        ),
                       ),
                     ],
+                  ],
+                );
+              },
             ),
             SizedBox(
               height: responsive.value(mobile: 14, tablet: 16, desktop: 20),
@@ -419,8 +436,11 @@ class _InventoryHistoryPageState extends State<InventoryHistoryPage> {
                           child: MadInput(
                             controller: _inventoryIdController,
                             hintText: 'Inventory ID',
-                            onChanged: (value) =>
-                                _updateFilter('inventory_id', value),
+                            onChanged: (value) => _updateFilter(
+                              'inventory_id',
+                              value,
+                              debounce: true,
+                            ),
                           ),
                         ),
                         SizedBox(
@@ -428,8 +448,11 @@ class _InventoryHistoryPageState extends State<InventoryHistoryPage> {
                           child: MadInput(
                             controller: _userIdController,
                             hintText: 'User ID',
-                            onChanged: (value) =>
-                                _updateFilter('user_id', value),
+                            onChanged: (value) => _updateFilter(
+                              'user_id',
+                              value,
+                              debounce: true,
+                            ),
                           ),
                         ),
                         SizedBox(
@@ -611,16 +634,20 @@ class _InventoryHistoryPageState extends State<InventoryHistoryPage> {
                     const SizedBox(height: 16),
                     Row(
                       children: [
-                        Text(
-                          _pageLabel,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: isDark
-                                ? AppTheme.darkMutedForeground
-                                : AppTheme.lightMutedForeground,
+                        Expanded(
+                          child: Text(
+                            _pageLabel,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: isDark
+                                  ? AppTheme.darkMutedForeground
+                                  : AppTheme.lightMutedForeground,
+                            ),
                           ),
                         ),
-                        const Spacer(),
+                        const SizedBox(width: 8),
                         MadButton(
                           text: 'Previous',
                           size: ButtonSize.sm,
@@ -668,6 +695,8 @@ class _InventoryHistoryPageState extends State<InventoryHistoryPage> {
           children: [
             Text(
               title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 12,
                 color: isDark
@@ -676,13 +705,18 @@ class _InventoryHistoryPageState extends State<InventoryHistoryPage> {
               ),
             ),
             const SizedBox(height: 6),
-            Text(
-              value.toString(),
-              style: AppTheme.display(
-                size: 20,
-                color: isDark
-                    ? AppTheme.darkForeground
-                    : AppTheme.lightForeground,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                value.toString(),
+                maxLines: 1,
+                style: AppTheme.display(
+                  size: 20,
+                  color: isDark
+                      ? AppTheme.darkForeground
+                      : AppTheme.lightForeground,
+                ),
               ),
             ),
           ],

@@ -262,8 +262,16 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                 color: isDark ? AppTheme.darkMuted : AppTheme.lightMuted,
                 borderRadius: BorderRadius.circular(8),
               ),
+              padding: const EdgeInsets.all(4),
               child: TabBar(
                 isScrollable: responsive.isMobile,
+                tabAlignment: responsive.isMobile
+                    ? TabAlignment.start
+                    : TabAlignment.fill,
+                padding: EdgeInsets.zero,
+                labelPadding: EdgeInsets.zero,
+                indicatorPadding: EdgeInsets.zero,
+                indicatorSize: TabBarIndicatorSize.tab,
                 indicator: BoxDecoration(
                   color: isDark ? AppTheme.darkCard : Colors.white,
                   borderRadius: BorderRadius.circular(6),
@@ -275,7 +283,6 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                     ),
                   ],
                 ),
-                indicatorPadding: const EdgeInsets.all(4),
                 labelColor: isDark
                     ? AppTheme.darkForeground
                     : AppTheme.lightForeground,
@@ -289,8 +296,23 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                     tablet: 14,
                     desktop: 14,
                   ),
+                  fontWeight: FontWeight.w500,
                 ),
-                tabs: tabs,
+                tabs: tabs
+                    .map(
+                      (tab) => Tab(
+                        height: 36,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          child: DefaultTextStyle.merge(
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            child: tab.child ?? Text(tab.text ?? ''),
+                          ),
+                        ),
+                      ),
+                    )
+                    .toList(),
               ),
             ),
             SizedBox(
@@ -1612,6 +1634,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       showModalBottomSheet(
         context: context,
         isScrollControlled: true,
+        useSafeArea: true,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
         ),
@@ -1619,16 +1642,21 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
           padding: EdgeInsets.only(
             bottom: MediaQuery.of(ctx).viewInsets.bottom,
           ),
-          child: SafeArea(
-            child: _AddUserForm(
-              roleOptions: _roleOptions,
-              projectOptions: _projectOptions,
-              loadingProjects: _loadingProjects,
-              onCancel: () => Navigator.pop(ctx),
-              onSuccess: () {
-                Navigator.pop(ctx);
-                _loadUsers();
-              },
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(ctx).height * 0.9,
+            ),
+            child: SafeArea(
+              child: _AddUserForm(
+                roleOptions: _roleOptions,
+                projectOptions: _projectOptions,
+                loadingProjects: _loadingProjects,
+                onCancel: () => Navigator.pop(ctx),
+                onSuccess: () {
+                  Navigator.pop(ctx);
+                  _loadUsers();
+                },
+              ),
             ),
           ),
         ),
@@ -1636,19 +1664,53 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     } else {
       showDialog(
         context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Add New User'),
-          content: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: responsive.dialogWidth()),
-            child: _AddUserForm(
-              roleOptions: _roleOptions,
-              projectOptions: _projectOptions,
-              loadingProjects: _loadingProjects,
-              onCancel: () => Navigator.pop(ctx),
-              onSuccess: () {
-                Navigator.pop(ctx);
-                _loadUsers();
-              },
+        builder: (ctx) => Dialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: responsive.dialogWidth(),
+              maxHeight: MediaQuery.sizeOf(ctx).height * 0.85,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 20, 16, 8),
+                  child: Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Add New User',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Close',
+                        icon: const Icon(Icons.close, size: 20),
+                        onPressed: () => Navigator.pop(ctx),
+                      ),
+                    ],
+                  ),
+                ),
+                Flexible(
+                  child: _AddUserForm(
+                    roleOptions: _roleOptions,
+                    projectOptions: _projectOptions,
+                    loadingProjects: _loadingProjects,
+                    onCancel: () => Navigator.pop(ctx),
+                    onSuccess: () {
+                      Navigator.pop(ctx);
+                      _loadUsers();
+                    },
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -1666,6 +1728,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       showModalBottomSheet(
         context: context,
         isScrollControlled: true,
+        useSafeArea: true,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
         ),
@@ -1673,17 +1736,25 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
           padding: EdgeInsets.only(
             bottom: MediaQuery.of(ctx).viewInsets.bottom,
           ),
-          child: SafeArea(
-            child: _EditUserForm(
-              user: user,
-              roleOptions: _roleOptions,
-              projectOptions: _projectOptions,
-              loadingProjects: _loadingProjects,
-              onCancel: () => Navigator.pop(ctx),
-              onSuccess: () {
-                Navigator.pop(ctx);
-                _loadUsers();
-              },
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(ctx).height * 0.9,
+            ),
+            child: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: _EditUserForm(
+                  user: user,
+                  roleOptions: _roleOptions,
+                  projectOptions: _projectOptions,
+                  loadingProjects: _loadingProjects,
+                  onCancel: () => Navigator.pop(ctx),
+                  onSuccess: () {
+                    Navigator.pop(ctx);
+                    _loadUsers();
+                  },
+                ),
+              ),
             ),
           ),
         ),
@@ -1691,20 +1762,57 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     } else {
       showDialog(
         context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Edit User'),
-          content: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: responsive.dialogWidth()),
-            child: _EditUserForm(
-              user: user,
-              roleOptions: _roleOptions,
-              projectOptions: _projectOptions,
-              loadingProjects: _loadingProjects,
-              onCancel: () => Navigator.pop(ctx),
-              onSuccess: () {
-                Navigator.pop(ctx);
-                _loadUsers();
-              },
+        builder: (ctx) => Dialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: responsive.dialogWidth(),
+              maxHeight: MediaQuery.sizeOf(ctx).height * 0.85,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 20, 16, 8),
+                  child: Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Edit User',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Close',
+                        icon: const Icon(Icons.close, size: 20),
+                        onPressed: () => Navigator.pop(ctx),
+                      ),
+                    ],
+                  ),
+                ),
+                Flexible(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+                    child: _EditUserForm(
+                      user: user,
+                      roleOptions: _roleOptions,
+                      projectOptions: _projectOptions,
+                      loadingProjects: _loadingProjects,
+                      onCancel: () => Navigator.pop(ctx),
+                      onSuccess: () {
+                        Navigator.pop(ctx);
+                        _loadUsers();
+                      },
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),

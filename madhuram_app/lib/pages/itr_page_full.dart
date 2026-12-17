@@ -1,5 +1,5 @@
 import '../services/pdf/inspection_sheets.dart';
-import '../components/parity/parity_kit.dart' show extractRecord;
+import '../components/parity/parity_kit.dart' show ParityHeader, extractRecord;
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../utils/riverpod_context.dart';
@@ -108,6 +108,8 @@ Map<String, dynamic> _buildItrPayload(
 
   return {
     'project_id': int.tryParse(projectId) ?? projectId,
+    'format': (formData['format'] ?? 'lodha').toString(),
+    'client_format': (formData['format'] ?? 'lodha').toString(),
     'po_id': _int(formData['po_id']),
     'mir_id': _int(formData['mir_id']),
     'sample_id': formData['sample_id'] ?? '',
@@ -141,6 +143,8 @@ Map<String, dynamic> _buildItrPayload(
           num.tryParse((formData['previous_quantity'] ?? '0').toString()) ?? 0,
       'current_qty':
           num.tryParse((formData['current_quantity'] ?? '0').toString()) ?? 0,
+      'cumulative_qty':
+          num.tryParse((formData['cumulative_quantity'] ?? '0').toString()) ?? 0,
       'unit': '${formData['quantity_unit'] ?? ''}'.toUpperCase(),
     },
     'description_of_work': formData['description_of_works'] ?? '',
@@ -279,8 +283,6 @@ class _ITRPageFullState extends ConsumerState<ITRPageFull> {
   final _searchController = TextEditingController();
   final Map<String, Map<String, String>> _statusDrafts = {};
   final Map<String, bool> _updatingStatusIds = {};
-  final GlobalKey<_ITRManualEntryFormState> _manualEntryFormKey =
-      GlobalKey<_ITRManualEntryFormState>();
   String _prefillItrRef = '';
 
   @override
@@ -417,7 +419,13 @@ class _ITRPageFullState extends ConsumerState<ITRPageFull> {
         ? Map<String, dynamic>.from(args)
         : const <String, dynamic>{};
     final manualOnlyMode =
-        argsMap['manualOnly'] == true || argsMap['challan_number'] != null;
+        argsMap['manualOnly'] == true ||
+        argsMap['challan_number'] != null ||
+        (argsMap['itrId']?.toString().trim().isNotEmpty ?? false);
+    final editingItrId = argsMap['itrId']?.toString().trim();
+    final formatKey = (argsMap['format']?.toString().trim().isNotEmpty ?? false)
+        ? argsMap['format'].toString().trim().toLowerCase()
+        : 'lodha';
     final prefillItrRef =
         argsMap['prefill_itr_ref']?.toString() ??
         argsMap['challan_number']?.toString() ??
@@ -427,10 +435,14 @@ class _ITRPageFullState extends ConsumerState<ITRPageFull> {
     }
 
     return ProtectedRoute(
-      title: manualOnlyMode ? 'Create ITR' : 'Installation Test Report',
+      title: manualOnlyMode
+          ? (editingItrId != null && editingItrId.isNotEmpty
+                ? 'Edit ITR'
+                : 'Create ITR')
+          : 'Installation Test Report',
       route: '/itr',
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (manualOnlyMode)
             Align(
@@ -443,58 +455,33 @@ class _ITRPageFullState extends ConsumerState<ITRPageFull> {
               ),
             )
           else
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Installation Test Report',
-                        style: AppTheme.display(
-                          size: responsive.value(
-                            mobile: 24,
-                            tablet: 30,
-                            desktop: 32,
-                          ),
-                          color: isDark
-                              ? AppTheme.darkForeground
-                              : AppTheme.lightForeground,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Create and manage installation test reports.',
-                        style: TextStyle(
-                          fontSize: responsive.value(
-                            mobile: 13,
-                            tablet: 15,
-                            desktop: 16,
-                          ),
-                          color: isDark
-                              ? AppTheme.darkMutedForeground
-                              : AppTheme.lightMutedForeground,
-                        ),
-                      ),
-                    ],
+            ParityHeader(
+              title: 'Installation Test Report',
+              description: 'Create and manage installation test reports.',
+              actions: [
+                IconButton(
+                  tooltip: 'Refresh',
+                  onPressed: _loadITRs,
+                  icon: const Icon(LucideIcons.refreshCw, size: 18),
+                ),
+                if (canCreate(context.appAuth.user, 'itr'))
+                  MadButton(
+                    text: 'Create ITR',
+                    icon: LucideIcons.filePenLine,
+                    variant: ButtonVariant.primary,
+                    onPressed: _showCreateFormatDialog,
                   ),
-                ),
-                if (canCreate(context.appAuth.user, 'itr')) MadButton(
-                  text: 'Create ITR',
-                  icon: LucideIcons.filePenLine,
-                  variant: ButtonVariant.primary,
-                  onPressed: () => context.appPush('/itr/create'),
-                ),
               ],
             ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           Expanded(
             child: manualOnlyMode
                 ? _buildManualEntryTab(
                     isDark,
                     projectId,
                     prefillFromArgs: prefillItrRef,
+                    editingItrId: editingItrId,
+                    format: formatKey,
                   )
                 : SingleChildScrollView(
                     child: Column(
@@ -511,20 +498,230 @@ class _ITRPageFullState extends ConsumerState<ITRPageFull> {
     bool isDark,
     String? projectId, {
     String prefillFromArgs = '',
+    String? editingItrId,
+    String format = 'lodha',
   }) {
     return _ITRManualEntryForm(
-      key: _manualEntryFormKey,
+      key: ValueKey('itr-form-${editingItrId ?? 'new'}-$format'),
       projectId: projectId ?? '',
       isDark: isDark,
       prefillItrRef: prefillFromArgs.isNotEmpty
           ? prefillFromArgs
           : _prefillItrRef,
+      editingItrId: editingItrId,
+      format: format,
       onPreview: _showITRPreview,
       onSubmit: _submitITR,
     );
   }
 
-  void _showITRPreview(Map<String, dynamic> data) {
+  String _detectItrFormat(ITR itr) {
+    final employer = (itr.clientEmployer ?? '').toLowerCase();
+    final dyn = itr.dynamicField?.toString().toLowerCase() ?? '';
+    if (employer.contains('rust') || dyn.contains('rust')) return 'rustomjee';
+    return 'lodha';
+  }
+
+  void _showCreateFormatDialog() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    const formats = [
+      (id: 'lodha', title: 'Lodha', subtitle: 'Lodha ITR format', enabled: true),
+      (id: 'rustomjee', title: 'Rustomjee', subtitle: 'Rustomjee ITR format', enabled: true),
+      (id: 'hiranandani', title: 'Hiranandani', subtitle: 'ITR format coming soon', enabled: false),
+    ];
+    showDialog(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: isDark ? AppTheme.darkCard : Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Select ITR Format',
+                            style: AppTheme.display(
+                              size: 18,
+                              color: isDark
+                                  ? AppTheme.darkForeground
+                                  : AppTheme.lightForeground,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Choose the client template before creating the ITR.',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: isDark
+                                  ? AppTheme.darkMutedForeground
+                                  : AppTheme.lightMutedForeground,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                for (final f in formats) ...[
+                  Opacity(
+                    opacity: f.enabled ? 1 : 0.55,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: !f.enabled
+                          ? null
+                          : () {
+                              Navigator.pop(ctx);
+                              context.appPush(
+                                '/itr/create',
+                                extra: {'manualOnly': true, 'format': f.id},
+                              );
+                            },
+                      child: Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: isDark
+                                ? AppTheme.darkBorder
+                                : AppTheme.lightBorder,
+                          ),
+                          color: isDark
+                              ? AppTheme.darkMuted.withValues(alpha: 0.35)
+                              : AppTheme.lightMuted.withValues(alpha: 0.4),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    f.title,
+                                    style: AppTheme.display(
+                                      size: 15,
+                                      color: isDark
+                                          ? AppTheme.darkForeground
+                                          : AppTheme.lightForeground,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    f.subtitle,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: isDark
+                                          ? AppTheme.darkMutedForeground
+                                          : AppTheme.lightMutedForeground,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            MadBadge(
+                              text: f.enabled ? 'Open' : 'Soon',
+                              variant: f.enabled
+                                  ? BadgeVariant.default_
+                                  : BadgeVariant.secondary,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _previewExistingItr(ITR itr) async {
+    Map<String, dynamic> raw = {};
+    if (itr.id.isNotEmpty) {
+      final res = await ApiClient.getITR(itr.id);
+      if (res['success'] == true) {
+        raw = extractRecord(res['data'], ['itr']);
+      }
+    }
+    if (!mounted) return;
+    final info = raw['project_info'] is Map
+        ? Map<String, dynamic>.from(raw['project_info'] as Map)
+        : const <String, dynamic>{};
+    final head = raw['itr_header'] is Map
+        ? Map<String, dynamic>.from(raw['itr_header'] as Map)
+        : const <String, dynamic>{};
+    final loc = raw['location'] is Map
+        ? Map<String, dynamic>.from(raw['location'] as Map)
+        : const <String, dynamic>{};
+    final qty = raw['quantity'] is Map
+        ? Map<String, dynamic>.from(raw['quantity'] as Map)
+        : const <String, dynamic>{};
+    final con = raw['part_a_contractor'] is Map
+        ? Map<String, dynamic>.from(raw['part_a_contractor'] as Map)
+        : (itr.contractorPartData ?? const <String, dynamic>{});
+    final pmc = raw['part_b_lodha_pmc'] is Map
+        ? Map<String, dynamic>.from(raw['part_b_lodha_pmc'] as Map)
+        : (itr.lodhaPmcData ?? const <String, dynamic>{});
+
+    final previewMap = <String, dynamic>{
+      'po_id': raw['po_id'],
+      'mir_id': raw['mir_id'],
+      'sample_id': raw['sample_id'],
+      'project_name': info['project_name'] ?? itr.projectName,
+      'project_code': info['project_code'],
+      'client_employer': info['client_employer'] ?? itr.clientEmployer,
+      'pmc_engineer': info['pmc_engineer'] ?? itr.pmcEngineer,
+      'contractor': info['contractor'] ?? itr.contractor,
+      'vendor_code': info['vendor_code'] ?? itr.vendorCode,
+      'material_code': info['material_code'] ?? itr.materialCode,
+      'work_order_no': info['work_order_no'],
+      'itr_ref_no': head['itr_ref_no'] ?? itr.itrRefNo,
+      'rev_no': head['rev_no'],
+      'wir_itr_submission_date_time':
+          head['submission_datetime'] ?? itr.wirItrSubmissionDateTime,
+      'inspection_date_time': head['inspection_datetime'] ?? itr.inspectionDateTime,
+      'submitted_to': head['submitted_to'] ?? itr.submittedTo,
+      'submitted_by': head['submitted_by'] ?? itr.submittedBy,
+      'discipline': raw['discipline'] ?? itr.discipline,
+      'tower_block': loc['tower_block_ref'],
+      'floor': loc['floor_level'],
+      'grid': loc['grid_reference'],
+      'room_area': loc['room_area_ref'],
+      'previous_quantity': qty['previous_qty'],
+      'current_quantity': qty['current_qty'],
+      'quantity_unit': qty['unit'],
+      'description_of_works': raw['description_of_work'],
+      'work_items': raw['work_items'],
+      'shaft_details': raw['shaft_details'],
+      'contractor_manager_comments': con['comments'],
+      'ready_for_inspection_date': con['ready_for_inspection_date'],
+      'ready_for_inspection_time': con['ready_for_inspection_time'],
+      'ready_signed_by': con['signed_by'],
+      'comments': pmc['comments'],
+      'result_code': pmc['inspection_code'] ?? pmc['result_code'],
+    };
+    _showITRPreview(previewMap, existingItr: itr);
+  }
+
+  void _showITRPreview(Map<String, dynamic> data, {ITR? existingItr}) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     showDialog(
       context: context,
@@ -538,7 +735,7 @@ class _ITRPageFullState extends ConsumerState<ITRPageFull> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: const EdgeInsets.all(24),
+                padding: const EdgeInsets.all(20),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -561,7 +758,7 @@ class _ITRPageFullState extends ConsumerState<ITRPageFull> {
               const Divider(height: 1),
               Expanded(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(24),
+                  padding: const EdgeInsets.all(20),
                   child: _buildPreviewContent(
                     data,
                     isDark,
@@ -572,23 +769,45 @@ class _ITRPageFullState extends ConsumerState<ITRPageFull> {
               const Divider(height: 1),
               Padding(
                 padding: const EdgeInsets.all(16),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    MadButton(
-                      text: 'Edit',
-                      variant: ButtonVariant.outline,
-                      onPressed: () => Navigator.pop(ctx),
-                    ),
-                    const SizedBox(width: 12),
-                    MadButton(
-                      text: 'Submit',
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        _submitITR(data);
-                      },
-                    ),
-                  ],
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    alignment: WrapAlignment.end,
+                    children: existingItr != null
+                        ? [
+                            MadButton(
+                              text: 'Close',
+                              variant: ButtonVariant.outline,
+                              onPressed: () => Navigator.pop(ctx),
+                            ),
+                            MadButton(
+                              text: 'Download PDF',
+                              icon: LucideIcons.download,
+                              onPressed: () {
+                                Navigator.pop(ctx);
+                                if (existingItr.id.isNotEmpty) {
+                                  _downloadItrPdf(existingItr.id);
+                                }
+                              },
+                            ),
+                          ]
+                        : [
+                            MadButton(
+                              text: 'Edit',
+                              variant: ButtonVariant.outline,
+                              onPressed: () => Navigator.pop(ctx),
+                            ),
+                            MadButton(
+                              text: 'Submit',
+                              onPressed: () {
+                                Navigator.pop(ctx);
+                                _submitITR(data);
+                              },
+                            ),
+                          ],
+                  ),
                 ),
               ),
             ],
@@ -744,9 +963,16 @@ class _ITRPageFullState extends ConsumerState<ITRPageFull> {
     if (!mounted) return;
     if (result['success'] == true) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('ITR submitted successfully.')),
+        SnackBar(
+          content: Text(
+            updateId.isEmpty
+                ? 'ITR submitted successfully.'
+                : 'ITR updated successfully.',
+          ),
+        ),
       );
       _loadITRs();
+      context.appGo('/itr');
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -770,133 +996,185 @@ class _ITRPageFullState extends ConsumerState<ITRPageFull> {
         .where((i) => (i.status ?? '').toUpperCase() == 'DRAFT')
         .length;
 
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Recent ITRs',
+                style: AppTheme.display(
+                  size: 18,
+                  color: isDark
+                      ? AppTheme.darkForeground
+                      : AppTheme.lightForeground,
+                ),
+              ),
+            ),
+            MadBadge(
+              text: '${_itrs.length} Total',
+              variant: BadgeVariant.secondary,
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            _metricPill(
+              isDark: isDark,
+              label: 'Submitted',
+              value: '$submittedCount',
+              icon: LucideIcons.clock3,
+              color: const Color(0xFFF59E0B),
+            ),
+            _metricPill(
+              isDark: isDark,
+              label: 'Approved',
+              value: '$approvedCount',
+              icon: LucideIcons.circleCheck,
+              color: const Color(0xFF22C55E),
+            ),
+            _metricPill(
+              isDark: isDark,
+              label: 'Draft',
+              value: '$draftCount',
+              icon: LucideIcons.filePenLine,
+              color: AppTheme.primaryColor,
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        if (isMobile)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              MadSearchInput(
+                controller: _searchController,
+                hintText: 'Search ITRs...',
+                onChanged: (v) => setState(() {
+                  _searchQuery = v;
+                  _currentPage = 1;
+                }),
+                onClear: () => setState(() {
+                  _searchQuery = '';
+                  _currentPage = 1;
+                }),
+              ),
+              const SizedBox(height: 10),
+              MadButton(
+                text: _dateFilter == null
+                    ? 'Filter by date'
+                    : '${_dateFilter!.day}/${_dateFilter!.month}/${_dateFilter!.year}',
+                icon: LucideIcons.calendar,
+                trailingIcon: _dateFilter == null ? null : LucideIcons.x,
+                variant: ButtonVariant.outline,
+                onPressed: () async {
+                  if (_dateFilter != null) {
+                    setState(() {
+                      _dateFilter = null;
+                      _currentPage = 1;
+                    });
+                    return;
+                  }
+                  final d = await showDatePicker(
+                    context: context,
+                    initialDate: DateTime.now(),
+                    firstDate: DateTime(2000),
+                    lastDate: DateTime(2100),
+                  );
+                  if (d == null || !mounted) return;
+                  setState(() {
+                    _dateFilter = d;
+                    _currentPage = 1;
+                  });
+                },
+              ),
+            ],
+          )
+        else
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              SizedBox(
+                width: 320,
+                child: MadSearchInput(
+                  controller: _searchController,
+                  hintText: 'Search ITRs...',
+                  onChanged: (v) => setState(() {
+                    _searchQuery = v;
+                    _currentPage = 1;
+                  }),
+                  onClear: () => setState(() {
+                    _searchQuery = '';
+                    _currentPage = 1;
+                  }),
+                ),
+              ),
+              InputChip(
+                avatar: const Icon(LucideIcons.calendar, size: 16),
+                label: Text(
+                  _dateFilter == null
+                      ? 'Filter by date'
+                      : '${_dateFilter!.day}/${_dateFilter!.month}/${_dateFilter!.year}',
+                ),
+                onDeleted: _dateFilter == null
+                    ? null
+                    : () => setState(() {
+                        _dateFilter = null;
+                        _currentPage = 1;
+                      }),
+                onPressed: () async {
+                  final d = await showDatePicker(
+                    context: context,
+                    initialDate: _dateFilter ?? DateTime.now(),
+                    firstDate: DateTime(2000),
+                    lastDate: DateTime(2100),
+                  );
+                  if (d == null || !mounted) return;
+                  setState(() {
+                    _dateFilter = d;
+                    _currentPage = 1;
+                  });
+                },
+              ),
+            ],
+          ),
+        const SizedBox(height: 14),
+        if (_isLoading)
+          const Padding(
+            padding: EdgeInsets.all(8),
+            child: MadTableSkeleton(rows: 8, columns: 4),
+          )
+        else if (_error != null)
+          _buildErrorState(isDark, _error!)
+        else if (_filteredITRs.isEmpty)
+          _buildEmptyState(isDark)
+        else
+          Column(
+            children: [
+              ...List.generate(_paginatedITRs.length, (index) {
+                final itr = _paginatedITRs[index];
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: _buildRecentItrItemCard(itr, isDark, isMobile),
+                );
+              }),
+              if (_totalPages > 1) _buildPagination(isDark),
+            ],
+          ),
+      ],
+    );
+
+    if (isMobile) return content;
+
     return MadCard(
       child: Padding(
         padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Recent ITRs',
-                    style: AppTheme.display(
-                      size: 18,
-                      color: isDark
-                          ? AppTheme.darkForeground
-                          : AppTheme.lightForeground,
-                    ),
-                  ),
-                ),
-                MadBadge(
-                  text: '${_itrs.length} Total',
-                  variant: BadgeVariant.secondary,
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: [
-                _metricPill(
-                  isDark: isDark,
-                  label: 'Submitted',
-                  value: '$submittedCount',
-                  icon: LucideIcons.clock3,
-                  color: const Color(0xFFF59E0B),
-                ),
-                _metricPill(
-                  isDark: isDark,
-                  label: 'Approved',
-                  value: '$approvedCount',
-                  icon: LucideIcons.circleCheck,
-                  color: const Color(0xFF22C55E),
-                ),
-                _metricPill(
-                  isDark: isDark,
-                  label: 'Draft',
-                  value: '$draftCount',
-                  icon: LucideIcons.filePenLine,
-                  color: AppTheme.primaryColor,
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              children: [
-                SizedBox(
-                  width: isMobile ? double.infinity : 320,
-                  child: MadSearchInput(
-                    controller: _searchController,
-                    hintText: 'Search ITRs...',
-                    onChanged: (v) => setState(() {
-                      _searchQuery = v;
-                      _currentPage = 1;
-                    }),
-                    onClear: () => setState(() {
-                      _searchQuery = '';
-                      _currentPage = 1;
-                    }),
-                  ),
-                ),
-                InputChip(
-                  avatar: const Icon(LucideIcons.calendar, size: 16),
-                  label: Text(
-                    _dateFilter == null
-                        ? 'Filter by date'
-                        : '${_dateFilter!.day}/${_dateFilter!.month}/${_dateFilter!.year}',
-                  ),
-                  onDeleted: _dateFilter == null
-                      ? null
-                      : () => setState(() {
-                          _dateFilter = null;
-                          _currentPage = 1;
-                        }),
-                  onPressed: () async {
-                    final d = await showDatePicker(
-                      context: context,
-                      initialDate: _dateFilter ?? DateTime.now(),
-                      firstDate: DateTime(2000),
-                      lastDate: DateTime(2100),
-                    );
-                    if (d == null || !mounted) return;
-                    setState(() {
-                      _dateFilter = d;
-                      _currentPage = 1;
-                    });
-                  },
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            if (_isLoading)
-              const Padding(
-                padding: EdgeInsets.all(8),
-                child: MadTableSkeleton(rows: 8, columns: 4),
-              )
-            else if (_error != null)
-              _buildErrorState(isDark, _error!)
-            else if (_filteredITRs.isEmpty)
-              _buildEmptyState(isDark)
-            else
-              Column(
-                children: [
-                  ...List.generate(_paginatedITRs.length, (index) {
-                    final itr = _paginatedITRs[index];
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: _buildRecentItrItemCard(itr, isDark, isMobile),
-                    );
-                  }),
-                  if (_totalPages > 1) _buildPagination(isDark),
-                ],
-              ),
-          ],
-        ),
+        child: content,
       ),
     );
   }
@@ -1007,9 +1285,8 @@ class _ITRPageFullState extends ConsumerState<ITRPageFull> {
                       resolvedItrNo,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontFamily: 'monospace',
+                      style: AppTheme.number(
+                        size: 14,
                         color: AppTheme.primaryColor,
                       ),
                     ),
@@ -1029,12 +1306,26 @@ class _ITRPageFullState extends ConsumerState<ITRPageFull> {
                   if (canEdit(context.appAuth.user, 'itr')) MadMenuItem(
                     label: 'Edit',
                     icon: LucideIcons.pencil,
-                    onTap: () => _showEditITRDialog(itr),
+                    onTap: () => context.appPush(
+                      '/itr/create',
+                      extra: {
+                        'manualOnly': true,
+                        'itrId': itr.id,
+                        'format': _detectItrFormat(itr),
+                      },
+                    ),
                   ),
                   MadMenuItem(
                     label: 'Preview',
                     icon: LucideIcons.fileText,
-                    onTap: () {},
+                    onTap: () => _previewExistingItr(itr),
+                  ),
+                  MadMenuItem(
+                    label: 'Download PDF',
+                    icon: LucideIcons.download,
+                    onTap: () {
+                      if (itr.id.isNotEmpty) _downloadItrPdf(itr.id);
+                    },
                   ),
                   if (canPerform(context.appAuth.user, [...actionKeys('itr', 'approve'), ...actionKeys('itr', 'edit')])) MadMenuItem(
                     label: 'Update Status',
@@ -1363,76 +1654,6 @@ class _ITRPageFullState extends ConsumerState<ITRPageFull> {
     );
   }
 
-  void _showEditITRDialog(ITR itr) {
-    final itrRefController = TextEditingController(text: itr.itrRefNo);
-    final projectNameController = TextEditingController(
-      text: itr.projectName ?? '',
-    );
-    String? selectedDiscipline = itr.discipline;
-
-    MadFormDialog.show(
-      context: context,
-      title: 'Edit ITR',
-      maxWidth: 500,
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          MadInput(
-            controller: itrRefController,
-            labelText: 'ITR Reference No',
-            hintText: 'ITR-XXX',
-          ),
-          const SizedBox(height: 16),
-          MadInput(
-            controller: projectNameController,
-            labelText: 'Project Name',
-            hintText: 'Project name',
-          ),
-          const SizedBox(height: 16),
-          MadSelect<String>(
-            labelText: 'Discipline',
-            value: selectedDiscipline,
-            placeholder: 'Select discipline',
-            options: _disciplineLabelToApi.keys
-                .map((e) => MadSelectOption(value: e, label: e))
-                .toList(),
-            onChanged: (value) => selectedDiscipline = value,
-          ),
-        ],
-      ),
-      actions: [
-        MadButton(
-          text: 'Cancel',
-          variant: ButtonVariant.outline,
-          onPressed: () {
-            itrRefController.dispose();
-            projectNameController.dispose();
-            Navigator.pop(context);
-          },
-        ),
-        MadButton(
-          text: 'Save',
-          onPressed: () async {
-            final data = <String, dynamic>{
-              'itr_ref_no': itrRefController.text.trim(),
-              'project_name': projectNameController.text.trim().isEmpty
-                  ? null
-                  : projectNameController.text.trim(),
-              'discipline':
-                  _disciplineLabelToApi[selectedDiscipline] ?? selectedDiscipline,
-            };
-            itrRefController.dispose();
-            projectNameController.dispose();
-            Navigator.pop(context);
-            final result = await ApiClient.updateITR(itr.id, data);
-            if (!mounted) return;
-            if (result['success'] == true) _loadITRs();
-          },
-        ),
-      ],
-    );
-  }
-
   void _showDeleteITRConfirmation(ITR itr) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     showDialog(
@@ -1613,7 +1834,6 @@ class _ITRPageFullState extends ConsumerState<ITRPageFull> {
           text: 'Cancel',
           variant: ButtonVariant.outline,
           onPressed: () {
-            commentsController.dispose();
             Navigator.pop(context);
           },
         ),
@@ -1628,13 +1848,12 @@ class _ITRPageFullState extends ConsumerState<ITRPageFull> {
                 'lodhaPmcComments': commentsController.text.trim(),
               };
             });
-            commentsController.dispose();
             Navigator.pop(context);
             await _updateITRStatus(itr);
           },
         ),
       ],
-    );
+    ).whenComplete(commentsController.dispose);
   }
 }
 
@@ -1643,6 +1862,8 @@ class _ITRManualEntryForm extends StatefulWidget {
   final String projectId;
   final bool isDark;
   final String prefillItrRef;
+  final String? editingItrId;
+  final String format;
   final void Function(Map<String, dynamic>) onPreview;
   final void Function(Map<String, dynamic>) onSubmit;
 
@@ -1651,6 +1872,8 @@ class _ITRManualEntryForm extends StatefulWidget {
     required this.projectId,
     required this.isDark,
     required this.prefillItrRef,
+    this.editingItrId,
+    this.format = 'lodha',
     required this.onPreview,
     required this.onSubmit,
   });
@@ -1728,6 +1951,7 @@ class _ITRManualEntryFormState extends State<_ITRManualEntryForm> {
   String? _resultCode;
   String? _selectedProjectId;
   String? _selectedPoId;
+  String _workflowStatus = 'DRAFT';
   String? _selectedMirId;
   String? _selectedSampleId;
   bool _loadingOptions = false;
@@ -1779,7 +2003,16 @@ class _ITRManualEntryFormState extends State<_ITRManualEntryForm> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _tryLoadDraft());
+    final isEdit = (widget.editingItrId ?? '').trim().isNotEmpty;
+    if (isEdit) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _loadExistingItr(widget.editingItrId!.trim()),
+      );
+    } else {
+      final formatLabel = widget.format == 'rustomjee' ? 'Rustomjee' : 'Lodha';
+      _clientEmployerController.text = formatLabel;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _tryLoadDraft());
+    }
     _selectedProjectId = widget.projectId.isEmpty ? null : widget.projectId;
     _loadProjectOptions();
     if (_selectedProjectId != null && _selectedProjectId!.isNotEmpty) {
@@ -1789,6 +2022,187 @@ class _ITRManualEntryFormState extends State<_ITRManualEntryForm> {
     if (widget.prefillItrRef.isNotEmpty) {
       _itrRefController.text = widget.prefillItrRef;
     }
+  }
+
+  String _apiDisciplineToLabel(String raw) {
+    final normalized = raw.trim().toUpperCase();
+    for (final e in _disciplineLabelToApi.entries) {
+      if (e.value == normalized || e.key.toUpperCase() == normalized) {
+        return e.key;
+      }
+    }
+    return raw.trim();
+  }
+
+  Future<void> _loadExistingItr(String itrId) async {
+    try {
+      final res = await ApiClient.getITR(itrId);
+      if (!mounted || res['success'] != true) return;
+      final r = extractRecord(res['data'], ['itr']);
+      final info = _map(r['project_info']);
+      final head = _map(r['itr_header']);
+      final loc = _map(r['location']);
+      final qty = _map(r['quantity']);
+      final att = _map(r['attachments']);
+      final con = _map(r['part_a_contractor']);
+      final pmc = _map(r['part_b_lodha_pmc']);
+      final signoffs = pmc['signoffs'] is List ? pmc['signoffs'] as List : const [];
+      final clearances = con['other_section_signoffs'] is List
+          ? con['other_section_signoffs'] as List
+          : const [];
+
+      Map<String, dynamic> findSign(String needle) {
+        for (final item in signoffs.whereType<Map>()) {
+          if ('${item['role'] ?? ''}'.toLowerCase().contains(needle)) {
+            return Map<String, dynamic>.from(item);
+          }
+        }
+        return const {};
+      }
+
+      Map<String, dynamic> findClearance(String needle) {
+        for (final item in clearances.whereType<Map>()) {
+          if ('${item['section'] ?? ''}'.toLowerCase().contains(needle)) {
+            return Map<String, dynamic>.from(item);
+          }
+        }
+        return const {};
+      }
+
+      final civil = findSign('civil');
+      final mep = findSign('mep');
+      final tower = findSign('tower');
+      final qaa = findSign('qaa');
+      final mepClr = findClearance('mep');
+      final survClr = findClearance('surveyor');
+      final intClr = findClearance('interface');
+
+      final rawItems = r['work_items'] is List ? r['work_items'] as List : const [];
+      final mappedItems = rawItems
+          .whereType<Map>()
+          .map((e) => {
+                'item_description': '${e['item_description'] ?? e['description'] ?? ''}',
+                'size': '${e['size'] ?? ''}',
+                'quantity': '${e['quantity'] ?? ''}',
+                'unit': '${e['unit'] ?? ''}',
+              })
+          .toList();
+
+      final rawShaft = r['shaft_details'] is List ? r['shaft_details'] as List : const [];
+      final mappedShaft = rawShaft
+          .whereType<Map>()
+          .map((e) => {
+                'shaft_no': '${e['shaft_no'] ?? ''}',
+                'staff_id': '${e['staff_id'] ?? ''}',
+                'staff_name': '${e['staff_name'] ?? ''}',
+                'staff_number': '${e['staff_number'] ?? ''}',
+              })
+          .toList();
+
+      final rawDisc = r['discipline'];
+      final discList = <String>[
+        if (rawDisc is List)
+          for (final d in rawDisc) _apiDisciplineToLabel('$d')
+        else if ('${rawDisc ?? ''}'.trim().isNotEmpty)
+          for (final d in '$rawDisc'.split(',')) _apiDisciplineToLabel(d),
+      ].where((e) => e.isNotEmpty).toList();
+
+      String normAttach(dynamic v) {
+        final up = '${v ?? ''}'.trim().toUpperCase();
+        if (up == 'YES' || up == 'TRUE') return 'Yes';
+        if (up == 'NO' || up == 'FALSE') return 'No';
+        if (up == 'NA' || up == 'N/A') return 'N/A';
+        return '';
+      }
+
+      setState(() {
+        _itrRefController.text = _first([head['itr_ref_no'], r['itr_ref_no']]);
+        final pId = _first([r['project_id']]);
+        if (pId.isNotEmpty) _selectedProjectId = pId;
+        final poId = _first([r['po_id']]);
+        if (poId.isNotEmpty && poId != '0') _selectedPoId = poId;
+        final mirId = _first([r['mir_id']]);
+        if (mirId.isNotEmpty && mirId != '0') _selectedMirId = mirId;
+        final sId = _first([r['sample_id']]);
+        if (sId.isNotEmpty) _selectedSampleId = sId;
+        _projectNameController.text = _first([info['project_name'], r['project_name']]);
+        _projectCodeController.text = _first([info['project_code'], r['project_code']]);
+        _clientEmployerController.text = _first([info['client_employer'], r['client_employer']]);
+        _pmcEngineerController.text = _first([info['pmc_engineer'], r['pmc_engineer']]);
+        _contractorController.text = _first([info['contractor'], r['contractor']]);
+        _vendorCodeController.text = _first([info['vendor_code'], r['vendor_code']]);
+        _materialCodeController.text = _first([info['material_code'], r['material_code']]);
+        _workOrderNoController.text = _first([info['work_order_no'], r['work_order_no']]);
+        _revNoController.text = _first([head['rev_no']]);
+        _submissionDateTimeController.text = _first([head['submission_datetime']]);
+        _inspectionDateTimeController.text = _first([head['inspection_datetime']]);
+        _submittedToController.text = _first([head['submitted_to']]);
+        _submittedByController.text = _first([head['submitted_by']]);
+        _towerBlockController.text = _first([loc['tower_block_ref']]);
+        _floorController.text = _first([loc['floor_level']]);
+        _gridController.text = _first([loc['grid_reference']]);
+        _roomAreaController.text = _first([loc['room_area_ref']]);
+        _prevQtyController.text = _first([qty['previous_qty']]);
+        _currentQtyController.text = _first([qty['current_qty']]);
+        _cumulativeQtyController.text = _first([qty['cumulative_qty']]);
+        _quantityUnitController.text = _first([qty['unit']]);
+        final loadedStatus = _first([r['status']]).toUpperCase();
+        if (_apiStatusOptions.contains(loadedStatus)) {
+          _workflowStatus = loadedStatus;
+        }
+        _descriptionController.text = _first([r['description_of_work'], r['description_of_works']]);
+        _specificDrawingRefNoController.text = _first([att['drawing_ref_no']]);
+        _drawingAttach = normAttach(att['drawing_attached']).isEmpty ? null : normAttach(att['drawing_attached']);
+        _testCertAttach = normAttach(att['test_certificates_attached']).isEmpty ? null : normAttach(att['test_certificates_attached']);
+        _methodStatementAttach = normAttach(att['method_statement_attached']).isEmpty ? null : normAttach(att['method_statement_attached']);
+        _checklistAttach = normAttach(att['checklist_attached']).isEmpty ? null : normAttach(att['checklist_attached']);
+        _jointMeasurementAttach = normAttach(att['joint_measurement_attached']).isEmpty ? null : normAttach(att['joint_measurement_attached']);
+        _mepClearanceNameController.text = _first([mepClr['name']]);
+        _mepClearanceDateController.text = _first([mepClr['signed_date']]);
+        _mepClearanceDesignationController.text = _first([mepClr['designation']]);
+        _mepClearanceSignatureController.text = _first([mepClr['signature_url']]);
+        _mepClearanceCommentsController.text = _first([mepClr['comments']]);
+        _surveyorClearanceNameController.text = _first([survClr['name']]);
+        _surveyorClearanceDateController.text = _first([survClr['signed_date']]);
+        _surveyorClearanceDesignationController.text = _first([survClr['designation']]);
+        _surveyorClearanceSignatureController.text = _first([survClr['signature_url']]);
+        _surveyorClearanceCommentsController.text = _first([survClr['comments']]);
+        _interfaceClearanceNameController.text = _first([intClr['name']]);
+        _interfaceClearanceDateController.text = _first([intClr['signed_date']]);
+        _interfaceClearanceDesignationController.text = _first([intClr['designation']]);
+        _interfaceClearanceSignatureController.text = _first([intClr['signature_url']]);
+        _interfaceClearanceCommentsController.text = _first([intClr['comments']]);
+        _contractorManagerCommentsController.text = _first([con['comments']]);
+        _readyInspectionDateController.text = _first([con['ready_for_inspection_date']]);
+        _readyInspectionTimeController.text = _first([con['ready_for_inspection_time']]);
+        _readySignedByController.text = _first([con['signed_by']]);
+        _commentsController.text = _first([pmc['comments']]);
+        _resultCode = _first([pmc['inspection_code'], pmc['result_code']]).isEmpty
+            ? null
+            : _first([pmc['inspection_code'], pmc['result_code']]);
+        _engineerNameController.text = _first([civil['name']]);
+        _engineerSignatureController.text = _first([civil['signature_url']]);
+        _engineerDateController.text = _first([civil['signed_date']]);
+        _engineerMepNameController.text = _first([mep['name']]);
+        _engineerMepSignatureController.text = _first([mep['signature_url']]);
+        _engineerMepDateController.text = _first([mep['signed_date']]);
+        _towerInchargeNameController.text = _first([tower['name']]);
+        _towerInchargeSignatureController.text = _first([tower['signature_url']]);
+        _towerInchargeDateController.text = _first([tower['signed_date']]);
+        _qaaDepartmentNameController.text = _first([qaa['name']]);
+        _qaaDepartmentSignatureController.text = _first([qaa['signature_url']]);
+        _qaaDepartmentDateController.text = _first([qaa['signed_date']]);
+        _selectedDisciplines
+          ..clear()
+          ..addAll(discList);
+        _workItems
+          ..clear()
+          ..addAll(mappedItems);
+        _shaftDetails
+          ..clear()
+          ..addAll(mappedShaft);
+      });
+    } catch (_) {}
   }
 
   Future<void> _loadProjectOptions() async {
@@ -2366,12 +2780,15 @@ class _ITRManualEntryFormState extends State<_ITRManualEntryForm> {
 
   Map<String, dynamic> _collectData() {
     return {
+      if ((widget.editingItrId ?? '').trim().isNotEmpty)
+        'itr_id': widget.editingItrId!.trim(),
+      'format': widget.format,
       'itr_ref_no': _itrRefController.text.trim(),
       'project_id': _selectedProjectId ?? widget.projectId,
       'po_id': _selectedPoId ?? '',
       'mir_id': _selectedMirId ?? '',
       'sample_id': _selectedSampleId ?? '',
-      'status': 'DRAFT',
+      'status': _workflowStatus,
       'project_name': _projectNameController.text.trim(),
       'project_code': _projectCodeController.text.trim(),
       'discipline': _selectedDisciplines.isNotEmpty
@@ -2588,20 +3005,43 @@ class _ITRManualEntryFormState extends State<_ITRManualEntryForm> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Project Info and ITR Header',
-                      style: AppTheme.display(
-                        size: 16,
-                        color: isDark
-                            ? AppTheme.darkForeground
-                            : AppTheme.lightForeground,
-                      ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Project Info and ITR Header',
+                            style: AppTheme.display(
+                              size: 16,
+                              color: isDark
+                                  ? AppTheme.darkForeground
+                                  : AppTheme.lightForeground,
+                            ),
+                          ),
+                        ),
+                        MadBadge(
+                          text: widget.format == 'rustomjee' ? 'Rustomjee' : 'Lodha',
+                          variant: BadgeVariant.secondary,
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 16),
                     MadInput(
                       controller: _itrRefController,
                       labelText: 'ITR Reference No',
                       hintText: 'ITR-XXX',
+                    ),
+                    const SizedBox(height: 16),
+                    MadSelect<String>(
+                      labelText: 'Workflow Status',
+                      value: _workflowStatus,
+                      options: _apiStatusOptions
+                          .map((s) => MadSelectOption(value: s, label: s))
+                          .toList(),
+                      onChanged: (value) {
+                        if (value != null) {
+                          setState(() => _workflowStatus = value);
+                        }
+                      },
                     ),
                     const SizedBox(height: 16),
                     MadSelect<String>(
@@ -2875,6 +3315,7 @@ class _ITRManualEntryFormState extends State<_ITRManualEntryForm> {
                     ...List.generate(_workItems.length, (index) {
                       final item = _workItems[index];
                       return Container(
+                        key: ObjectKey(item),
                         margin: const EdgeInsets.only(bottom: 12),
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
@@ -2973,6 +3414,7 @@ class _ITRManualEntryFormState extends State<_ITRManualEntryForm> {
                     ...List.generate(_shaftDetails.length, (index) {
                       final item = _shaftDetails[index];
                       return Container(
+                        key: ObjectKey(item),
                         margin: const EdgeInsets.only(bottom: 12),
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
@@ -3506,7 +3948,9 @@ class _ITRManualEntryFormState extends State<_ITRManualEntryForm> {
                   ),
                   const SizedBox(height: 10),
                   MadButton(
-                    text: 'Submit ITR',
+                    text: (widget.editingItrId ?? '').trim().isNotEmpty
+                        ? 'Update ITR'
+                        : 'Submit ITR',
                     width: double.infinity,
                     icon: LucideIcons.send,
                     onPressed: () => widget.onSubmit(_collectData()),
@@ -3531,7 +3975,9 @@ class _ITRManualEntryFormState extends State<_ITRManualEntryForm> {
                     onPressed: () => widget.onPreview(_collectData()),
                   ),
                   MadButton(
-                    text: 'Submit ITR',
+                    text: (widget.editingItrId ?? '').trim().isNotEmpty
+                        ? 'Update ITR'
+                        : 'Submit ITR',
                     icon: LucideIcons.send,
                     onPressed: () => widget.onSubmit(_collectData()),
                   ),

@@ -231,6 +231,8 @@ class _LiveLocationPageState extends State<LiveLocationPage> {
           'lng': event['lng'],
           'accuracy': event['accuracy'],
           'speed': event['speed'],
+          'heading': event['heading'] ?? _people[index]['heading'],
+          'is_mocked': event['is_mocked'] ?? _people[index]['is_mocked'],
           'battery': event['battery'],
           'recorded_at': event['recorded_at'],
           'status': event['status'] ?? _people[index]['status'],
@@ -415,7 +417,7 @@ class _LiveLocationPageState extends State<LiveLocationPage> {
           ClipRRect(
             borderRadius: BorderRadius.circular(14),
             child: SizedBox(
-              height: 360,
+              height: (MediaQuery.sizeOf(context).height * 0.45).clamp(200.0, 360.0),
               child: FlutterMap(
                 mapController: _map,
                 options: const MapOptions(initialCenter: _defaultCenter, initialZoom: 11),
@@ -547,8 +549,16 @@ class _LiveLocationPageState extends State<LiveLocationPage> {
                 Text(pickOr([p['name']]), style: TextStyle(fontWeight: FontWeight.w700, color: context.fg)),
                 Text(pickOr([p['project_name']], ''), style: TextStyle(fontSize: 12, color: context.mutedFg)),
                 Text(
-                  'Last update ${_timeAgo(p['recorded_at'])}${battery != null ? ' · Battery $battery%' : ''}',
-                  style: TextStyle(fontSize: 12, color: context.mutedFg),
+                  p['recorded_at'] == null &&
+                          (p['check_in_time'] ?? p['checked_in_at']) != null
+                      ? 'Checked in ${formatDateTime(p['check_in_time'] ?? p['checked_in_at'])}${battery != null ? ' · Battery $battery%' : ''}'
+                      : 'Last update ${_timeAgo(p['recorded_at'])}${battery != null ? ' · Battery $battery%' : ''}',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: (battery is num && battery <= 15)
+                        ? const Color(0xFFC43F58)
+                        : context.mutedFg,
+                  ),
                 ),
                 if (problem != null)
                   Text(problem, style: const TextStyle(fontSize: 12, color: Color(0xFFC43F58), fontWeight: FontWeight.w600)),
@@ -563,6 +573,8 @@ class _LiveLocationPageState extends State<LiveLocationPage> {
 
   Widget _selectedPanel(Map<String, dynamic> p) {
     final acc = _d(p['accuracy']);
+    final problem = _statusProblem[p['status']];
+    final isMocked = p['is_mocked'] == true;
     return ParityCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -581,6 +593,14 @@ class _LiveLocationPageState extends State<LiveLocationPage> {
               }),
             ),
           ]),
+          if (problem != null || isMocked)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                [if (problem != null) problem, if (isMocked) 'Mock location detected'].join(' · '),
+                style: const TextStyle(fontSize: 12, color: Color(0xFFC43F58), fontWeight: FontWeight.w600),
+              ),
+            ),
           ParityInfoGrid([
             MapEntry('Project', pickOr([p['project_name']])),
             MapEntry('Phone', pickOr([p['phone_number']])),
@@ -590,7 +610,7 @@ class _LiveLocationPageState extends State<LiveLocationPage> {
             MapEntry('Battery', p['battery'] != null ? '${p['battery']}%' : '—'),
           ]),
           const ParitySectionTitle('Route'),
-          Wrap(spacing: 6, children: [
+          Wrap(spacing: 6, runSpacing: 6, children: [
             for (final r in const [('session', 'This session'), ('2h', 'Last 2 hours'), ('today', 'Today')])
               ChoiceChip(
                 label: Text(r.$2),
@@ -599,18 +619,25 @@ class _LiveLocationPageState extends State<LiveLocationPage> {
               ),
           ]),
           const SizedBox(height: 8),
-          Row(children: [
+          Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
             FilledButton.icon(
               onPressed: _routeLoading ? null : () => _loadRoute(p),
               icon: const Icon(LucideIcons.route, size: 16),
               label: Text(_routeLoading ? 'Loading…' : 'Show route'),
             ),
-            const SizedBox(width: 12),
-            if (_routeUserId == pickFirst([p['user_id']]) && _route.isNotEmpty)
-              Expanded(
-                child: Text('${_route.length} points · ${_formatDistance(_routeDistance)}',
-                    style: TextStyle(fontSize: 12, color: context.mutedFg)),
+            if (_route.isNotEmpty)
+              OutlinedButton.icon(
+                onPressed: () => setState(() {
+                  _route = [];
+                  _routeUserId = null;
+                  _routeError = null;
+                }),
+                icon: const Icon(LucideIcons.x, size: 16),
+                label: const Text('Clear'),
               ),
+            if (_routeUserId == pickFirst([p['user_id']]) && _route.isNotEmpty)
+              Text('${_route.length} points · ${_formatDistance(_routeDistance)}',
+                  style: TextStyle(fontSize: 12, color: context.mutedFg)),
           ]),
           if (_routeError != null) Padding(
             padding: const EdgeInsets.only(top: 6),

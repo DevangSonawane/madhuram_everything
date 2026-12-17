@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../components/layout/main_layout.dart';
+import '../components/parity/parity_actions.dart';
 import '../components/parity/parity_kit.dart';
 import '../services/api_client.dart';
 import '../services/excel_service.dart';
@@ -391,7 +392,7 @@ class _AttendanceRegisterPageState extends State<AttendanceRegisterPage> {
       userName: _userName(user),
       fromDate: from,
       toDate: to,
-      reason: reason.text.trim(),
+      reason: reason.text.trim().isEmpty ? 'Leave' : reason.text.trim(),
     );
     if (!mounted) return;
     if (res['success'] == true) {
@@ -564,30 +565,38 @@ class _AttendanceRegisterPageState extends State<AttendanceRegisterPage> {
                   onChanged: (v) => setState(() => _project = v ?? ''),
                 ),
                 const SizedBox(height: 10),
-                Row(children: [
-                  Expanded(
-                    child: DropdownButtonFormField<String>(
+                ParityFormRow(
+                  minWidth: 140,
+                  children: [
+                    DropdownButtonFormField<String>(
                       initialValue: _preset,
                       isExpanded: true,
                       decoration: const InputDecoration(labelText: 'Dates', isDense: true, border: OutlineInputBorder()),
-                      items: [for (final p in _presets) DropdownMenuItem(value: p.$1, child: Text(p.$2))],
+                      items: [
+                        for (final p in _presets)
+                          DropdownMenuItem(
+                            value: p.$1,
+                            child: Text(p.$2, overflow: TextOverflow.ellipsis),
+                          ),
+                      ],
                       onChanged: (v) => setState(() => _preset = v ?? 'all'),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: DropdownButtonFormField<String>(
+                    DropdownButtonFormField<String>(
                       initialValue: _status,
                       isExpanded: true,
                       decoration: const InputDecoration(labelText: 'Status', isDense: true, border: OutlineInputBorder()),
                       items: [
-                        const DropdownMenuItem(value: '', child: Text('All statuses')),
-                        for (final s in _statusOptions) DropdownMenuItem(value: s, child: Text(_statusLabel(s))),
+                        const DropdownMenuItem(value: '', child: Text('All statuses', overflow: TextOverflow.ellipsis)),
+                        for (final s in _statusOptions)
+                          DropdownMenuItem(
+                            value: s,
+                            child: Text(_statusLabel(s), overflow: TextOverflow.ellipsis),
+                          ),
                       ],
                       onChanged: (v) => setState(() => _status = v ?? ''),
                     ),
-                  ),
-                ]),
+                  ],
+                ),
                 if (_preset == 'monthly')
                   ListTile(
                     contentPadding: EdgeInsets.zero,
@@ -624,8 +633,10 @@ class _AttendanceRegisterPageState extends State<AttendanceRegisterPage> {
                   ]),
                 TextButton(
                   onPressed: () => setState(() {
+                    _project = '';
                     _preset = 'all';
                     _status = '';
+                    _month = DateFormat('yyyy-MM').format(DateTime.now());
                     _from = '';
                     _to = '';
                     _query.clear();
@@ -687,7 +698,7 @@ class _AttendanceRegisterPageState extends State<AttendanceRegisterPage> {
                         PopupMenuButton<String>(
                           onSelected: (v) => _setStatus(row: r, status: v),
                           itemBuilder: (_) => [
-                            for (final s in _statusOptions.where((s) => s != r.status))
+                            for (final s in _statusOptions.where((s) => s != 'leave' && s != r.status))
                               PopupMenuItem(value: s, child: Text('Mark ${_statusLabel(s)}')),
                           ],
                         ),

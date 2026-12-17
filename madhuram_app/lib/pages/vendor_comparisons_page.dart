@@ -10,6 +10,7 @@ import '../components/parity/record_history_panel.dart';
 import '../services/api_client.dart';
 import '../services/vendor_comparison_sheet.dart';
 import '../utils/access_control.dart';
+import '../utils/app_navigation.dart';
 import '../utils/riverpod_context.dart';
 import 'vendor_comparison_form_page.dart';
 
@@ -306,37 +307,64 @@ class _VendorComparisonsPageState extends State<VendorComparisonsPage> {
       builder: (ctx) {
         var selected = choices.first;
         return StatefulBuilder(
-          builder: (ctx, setLocal) => AlertDialog(
-            title: const Text('Choose Approved Vendor'),
-            content: SizedBox(
-              width: 420,
-              child: ListView(
-                shrinkWrap: true,
-                children: [
-                  Text('Comparison #${detail.id} · PR ${detail.prNo} · ${choices.length} vendors'),
-                  for (final c in choices)
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(
-                        selected.id == c.id ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                        color: selected.id == c.id ? Theme.of(ctx).colorScheme.primary : null,
-                      ),
-                      title: Text(c.name),
-                      subtitle: Text(
-                        '${c.pricelist.length} items · ${money(c.pricelist.fold<num>(0, (s, r) => s + toNum(r['amount'])))}',
-                      ),
-                      onTap: () => setLocal(() => selected = c),
+          builder: (ctx, setLocal) => Dialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: 460,
+                maxHeight: MediaQuery.sizeOf(ctx).height * 0.82,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Choose Approved Vendor',
+                      style: Theme.of(ctx).textTheme.titleLarge,
                     ),
-                  const SizedBox(height: 8),
-                  // The first column is the vendor, which is already chosen above.
-                  ParityTable(columns: _priceColumns.sublist(1), rows: selected.pricelist),
-                ],
+                    const SizedBox(height: 12),
+                    Flexible(
+                      child: SingleChildScrollView(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Comparison #${detail.id} · PR ${detail.prNo} · ${choices.length} vendors'),
+                            for (final c in choices)
+                              ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                leading: Icon(
+                                  selected.id == c.id ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                                  color: selected.id == c.id ? Theme.of(ctx).colorScheme.primary : null,
+                                ),
+                                title: Text(c.name),
+                                subtitle: Text(
+                                  '${c.pricelist.length} items · ${money(c.pricelist.fold<num>(0, (s, r) => s + toNum(r['amount'])))}',
+                                ),
+                                onTap: () => setLocal(() => selected = c),
+                              ),
+                            const SizedBox(height: 8),
+                            // The first column is the vendor, which is already chosen above.
+                            ParityTable(columns: _priceColumns.sublist(1), rows: selected.pricelist),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
+                        const SizedBox(width: 8),
+                        FilledButton(onPressed: () => Navigator.of(ctx).pop(selected), child: const Text('Finalize')),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
-            actions: [
-              TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
-              FilledButton(onPressed: () => Navigator.of(ctx).pop(selected), child: const Text('Finalize')),
-            ],
           ),
         );
       },
@@ -491,7 +519,11 @@ class _VendorComparisonsPageState extends State<VendorComparisonsPage> {
                           style: TextStyle(fontSize: 12, color: context.mutedFg)),
                         Padding(
                           padding: const EdgeInsets.only(top: 6),
-                          child: Wrap(spacing: 8, children: [
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
                             if (canEdit(user, 'vendor_comparison'))
                               OutlinedButton.icon(
                                 onPressed: () => _form(item.id),
@@ -634,6 +666,11 @@ class _SelectedVendorsPageState extends State<SelectedVendorsPage> {
               description: 'Vendors finalized from vendor comparisons.',
               actions: [
                 IconButton(onPressed: _load, icon: const Icon(LucideIcons.refreshCw, size: 18), tooltip: 'Refresh'),
+                OutlinedButton.icon(
+                  onPressed: () => context.appGo('/vendor-comparison'),
+                  icon: const Icon(LucideIcons.arrowLeft, size: 16),
+                  label: const Text('Comparisons'),
+                ),
               ],
             ),
             if (_loading)
@@ -698,23 +735,26 @@ class _SelectedVendorsPageState extends State<SelectedVendorsPage> {
 /// Editable price row, recalculated the same way as the web's SelectedVendors page.
 class _EditRow {
   final Map<String, dynamic> raw;
+  final TextEditingController qtyCtrl;
   final TextEditingController rate;
   final TextEditingController discount;
   final TextEditingController sgst;
   final TextEditingController cgst;
   _EditRow(this.raw)
-      : rate = TextEditingController(text: toNum(raw['rate']).toString()),
+      : qtyCtrl = TextEditingController(text: toNum(raw['total_qty']).toString()),
+        rate = TextEditingController(text: toNum(raw['rate']).toString()),
         discount = TextEditingController(text: toNum(raw['discount']).toString()),
         sgst = TextEditingController(text: toNum(raw['sgst']).toString()),
         cgst = TextEditingController(text: toNum(raw['cgst']).toString());
 
-  num get qty => toNum(raw['total_qty']);
+  num get qty => toNum(qtyCtrl.text);
   num get _base => qty * toNum(rate.text);
   num get discountAmount => _base * toNum(discount.text) / 100;
   num get taxable => (_base - discountAmount) < 0 ? 0 : _base - discountAmount;
   num get total => taxable + taxable * toNum(sgst.text) / 100 + taxable * toNum(cgst.text) / 100;
 
   void dispose() {
+    qtyCtrl.dispose();
     rate.dispose();
     discount.dispose();
     sgst.dispose();
@@ -810,16 +850,11 @@ class _SelectedVendorEditorState extends State<_SelectedVendorEditor> {
     }
   }
 
-  Widget _num(TextEditingController c, String label) => Expanded(
-        child: Padding(
-          padding: const EdgeInsets.only(right: 6),
-          child: TextField(
-            controller: c,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(labelText: label, isDense: true, border: const OutlineInputBorder()),
-          ),
-        ),
+  Widget _num(TextEditingController c, String label) => TextField(
+        controller: c,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        onChanged: (_) => setState(() {}),
+        decoration: InputDecoration(labelText: label, isDense: true, border: const OutlineInputBorder()),
       );
 
   @override
@@ -851,12 +886,16 @@ class _SelectedVendorEditorState extends State<_SelectedVendorEditor> {
                         Text(pickOr([r.raw['item_description']], ''),
                             maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: context.mutedFg)),
                         const SizedBox(height: 8),
-                        Row(children: [
-                          _num(r.rate, 'Rate'),
-                          _num(r.discount, 'Disc %'),
-                          _num(r.sgst, 'SGST %'),
-                          _num(r.cgst, 'CGST %'),
-                        ]),
+                        ParityFormRow(
+                          minWidth: 110,
+                          children: [
+                            _num(r.qtyCtrl, 'Qty'),
+                            _num(r.rate, 'Rate'),
+                            _num(r.discount, 'Disc %'),
+                            _num(r.sgst, 'SGST %'),
+                            _num(r.cgst, 'CGST %'),
+                          ],
+                        ),
                         const SizedBox(height: 6),
                         Text('Qty ${r.qty} · Total ${money(r.total)}', style: TextStyle(fontSize: 12, color: context.mutedFg)),
                       ]),

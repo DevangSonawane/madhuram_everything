@@ -224,6 +224,10 @@ class _BoqBulkEditPageState extends State<BoqBulkEditPage> {
                       child: Text('${_selected.length} of ${_rows.length} selected',
                           style: TextStyle(fontSize: 13, color: context.mutedFg)),
                     ),
+                    TextButton(
+                      onPressed: _rows.isEmpty ? null : () => setState(() => _selected.addAll(_rows)),
+                      child: const Text('All'),
+                    ),
                     if (enabled)
                       TextButton(onPressed: () => setState(_selected.clear), child: const Text('Clear')),
                   ]),
@@ -300,10 +304,13 @@ class _ToolState extends State<_Tool> {
   @override
   Widget build(BuildContext context) {
     final ready = widget.enabled && (widget.number ? toNum(_text) != 0 : _text.trim().isNotEmpty);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
+    return Wrap(
+      spacing: 6,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Expanded(
+        ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 160),
           child: ParityField(
             label: widget.label,
             value: _text,
@@ -312,10 +319,7 @@ class _ToolState extends State<_Tool> {
           ),
         ),
         for (final action in widget.actions.entries)
-          Padding(
-            padding: const EdgeInsets.only(left: 4, bottom: 12),
-            child: TextButton(onPressed: ready ? () => action.value(_text) : null, child: Text(action.key)),
-          ),
+          TextButton(onPressed: ready ? () => action.value(_text) : null, child: Text(action.key)),
       ],
     );
   }

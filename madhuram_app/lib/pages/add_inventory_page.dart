@@ -428,10 +428,11 @@ class _AddInventoryPageState extends State<AddInventoryPage> {
         showCloseButton: true,
         content: StatefulBuilder(
           builder: (dialogContext, setDialogState) {
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+            return SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                 MadInput(
                   controller: brandController,
                   labelText: 'Brand',
@@ -594,6 +595,7 @@ class _AddInventoryPageState extends State<AddInventoryPage> {
                   ],
                 ),
               ],
+              ),
             );
           },
         ),
@@ -801,42 +803,50 @@ class _AddInventoryPageState extends State<AddInventoryPage> {
   }
 
   Widget _buildStats(bool isDark, Responsive responsive) {
-    return GridView.count(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      crossAxisCount: responsive.value(mobile: 2, tablet: 2, desktop: 4),
-      crossAxisSpacing: responsive.value(mobile: 8, tablet: 10, desktop: 14),
-      mainAxisSpacing: responsive.value(mobile: 8, tablet: 10, desktop: 14),
-      childAspectRatio: responsive.value(
-        mobile: 1.52,
-        tablet: 1.85,
-        desktop: 2.15,
+    final tiles = [
+      _statTile(
+        title: 'Total Items',
+        value: _filteredItems.length.toString(),
+        subtitle: 'Matching current filters',
+        isDark: isDark,
       ),
+      _statTile(
+        title: 'Total Quantity',
+        value: Formatters.integer(_totalQuantity),
+        subtitle: 'Units across visible rows',
+        isDark: isDark,
+      ),
+      _statTile(
+        title: 'Inventory Value',
+        value: '₹${Formatters.indianNumber(_totalValue)}',
+        subtitle: 'Quantity x price',
+        isDark: isDark,
+      ),
+      _statTile(
+        title: 'In Stock',
+        value: _filteredItems.where((it) => it.stockIn).length.toString(),
+        subtitle: 'Items currently available',
+        isDark: isDark,
+      ),
+    ];
+    final perRow = responsive.value(mobile: 2, tablet: 2, desktop: 4);
+    final gap = responsive.value(mobile: 8.0, tablet: 10.0, desktop: 14.0);
+    return Column(
       children: [
-        _statTile(
-          title: 'Total Items',
-          value: _filteredItems.length.toString(),
-          subtitle: 'Matching current filters',
-          isDark: isDark,
-        ),
-        _statTile(
-          title: 'Total Quantity',
-          value: Formatters.integer(_totalQuantity),
-          subtitle: 'Units across visible rows',
-          isDark: isDark,
-        ),
-        _statTile(
-          title: 'Inventory Value',
-          value: '₹${Formatters.indianNumber(_totalValue)}',
-          subtitle: 'Quantity x price',
-          isDark: isDark,
-        ),
-        _statTile(
-          title: 'In Stock',
-          value: _filteredItems.where((it) => it.stockIn).length.toString(),
-          subtitle: 'Items currently available',
-          isDark: isDark,
-        ),
+        for (var i = 0; i < tiles.length; i += perRow) ...[
+          if (i > 0) SizedBox(height: gap),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var j = i; j < i + perRow && j < tiles.length; j++) ...[
+                  if (j > i) SizedBox(width: gap),
+                  Expanded(child: tiles[j]),
+                ],
+              ],
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -852,31 +862,44 @@ class _AddInventoryPageState extends State<AddInventoryPage> {
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              title,
-              style: TextStyle(
-                fontSize: 12,
-                color: isDark
-                    ? AppTheme.darkMutedForeground
-                    : AppTheme.lightMutedForeground,
-              ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: isDark
+                        ? AppTheme.darkMutedForeground
+                        : AppTheme.lightMutedForeground,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    value,
+                    maxLines: 1,
+                    style: AppTheme.display(
+                      size: 22,
+                      color: isDark
+                          ? AppTheme.darkForeground
+                          : AppTheme.lightForeground,
+                    ),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 4),
-            Text(
-              value,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTheme.display(
-                size: 24,
-                color: isDark
-                    ? AppTheme.darkForeground
-                    : AppTheme.lightForeground,
-              ),
-            ),
-            const Spacer(),
+            const SizedBox(height: 8),
             Text(
               subtitle,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 11,
                 color: isDark
@@ -970,13 +993,20 @@ class _AddInventoryPageState extends State<AddInventoryPage> {
           spacing: 8,
           runSpacing: 8,
           children: [
-            if (isFullScreen)
+            if (isFullScreen) ...[
               MadButton(
                 text: 'Back',
                 variant: ButtonVariant.outline,
                 icon: LucideIcons.arrowLeft,
                 onPressed: () => context.appGo('/projects/inventory/add'),
-              )
+              ),
+              if (canCreate(context.appAuth.user, 'inventory'))
+                MadButton(
+                  text: 'Add inventory',
+                  icon: LucideIcons.plus,
+                  onPressed: _openCreateDialog,
+                ),
+            ]
             else ...[
               MadButton(
                 text: 'History',
@@ -1005,67 +1035,95 @@ class _AddInventoryPageState extends State<AddInventoryPage> {
           onChanged: (value) => setState(() => _searchTerm = value),
         ),
         const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: MadSelect<String>(
-                value: _stockFilter,
-                options: const [
-                  MadSelectOption(value: 'all', label: 'All'),
-                  MadSelectOption(value: 'in', label: 'In Stock'),
-                  MadSelectOption(value: 'out', label: 'Out Stock'),
-                ],
-                onChanged: (value) =>
-                    setState(() => _stockFilter = value ?? 'all'),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: MadSelect<String>(
-                value: _billingFilter,
-                options: const [
-                  MadSelectOption(value: 'all', label: 'All Billing'),
-                  MadSelectOption(value: 'billing', label: 'Billing'),
-                  MadSelectOption(
-                    value: 'non-billings',
-                    label: 'Non Billings',
-                  ),
-                ],
-                onChanged: (value) =>
-                    setState(() => _billingFilter = value ?? 'all'),
-              ),
-            ),
-            const SizedBox(width: 8),
-            MadButton(
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final compact = constraints.maxWidth < 340;
+            final stockSelect = MadSelect<String>(
+              value: _stockFilter,
+              options: const [
+                MadSelectOption(value: 'all', label: 'All Stock'),
+                MadSelectOption(value: 'in', label: 'In Stock'),
+                MadSelectOption(value: 'out', label: 'Out Stock'),
+              ],
+              onChanged: (value) =>
+                  setState(() => _stockFilter = value ?? 'all'),
+            );
+            final billingSelect = MadSelect<String>(
+              value: _billingFilter,
+              options: const [
+                MadSelectOption(value: 'all', label: 'All Billing'),
+                MadSelectOption(value: 'billing', label: 'Billing'),
+                MadSelectOption(
+                  value: 'non-billings',
+                  label: 'Non Billings',
+                ),
+              ],
+              onChanged: (value) =>
+                  setState(() => _billingFilter = value ?? 'all'),
+            );
+            final refreshBtn = MadButton(
               icon: LucideIcons.refreshCw,
               variant: ButtonVariant.outline,
               size: ButtonSize.icon,
               loading: _loading,
               onPressed: _loading ? null : _loadItems,
-            ),
-          ],
+            );
+            if (compact) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  stockSelect,
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(child: billingSelect),
+                      const SizedBox(width: 8),
+                      refreshBtn,
+                    ],
+                  ),
+                ],
+              );
+            }
+            return Row(
+              children: [
+                Expanded(child: stockSelect),
+                const SizedBox(width: 8),
+                Expanded(child: billingSelect),
+                const SizedBox(width: 8),
+                refreshBtn,
+              ],
+            );
+          },
         ),
       ],
     );
   }
 
   Widget _buildInventoryHeaderDesktop(bool isDark, bool isFullScreen) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(child: _inventoryTitle(isDark)),
+        _inventoryTitle(isDark),
+        const SizedBox(height: 12),
         Wrap(
           spacing: 8,
           runSpacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            if (isFullScreen)
+            if (isFullScreen) ...[
               MadButton(
                 text: 'Back',
                 variant: ButtonVariant.outline,
                 icon: LucideIcons.arrowLeft,
                 onPressed: () => context.appGo('/projects/inventory/add'),
-              )
+              ),
+              if (canCreate(context.appAuth.user, 'inventory'))
+                MadButton(
+                  text: 'Add inventory',
+                  icon: LucideIcons.plus,
+                  onPressed: _openCreateDialog,
+                ),
+            ]
             else ...[
               MadButton(
                 text: 'History',
@@ -1197,20 +1255,26 @@ class _AddInventoryPageState extends State<AddInventoryPage> {
             ],
           );
         } else {
-          content = GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: _filteredItems.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              childAspectRatio: 1.65,
-              crossAxisSpacing: 12,
-              mainAxisSpacing: 12,
-            ),
-            itemBuilder: (context, index) {
-              final item = _filteredItems[index];
-              return _inventoryCard(item, isDark);
-            },
+          content = Column(
+            children: [
+              for (var i = 0; i < _filteredItems.length; i += 2) ...[
+                if (i > 0) const SizedBox(height: 12),
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: _inventoryCard(_filteredItems[i], isDark)),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: i + 1 < _filteredItems.length
+                            ? _inventoryCard(_filteredItems[i + 1], isDark)
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
           );
         }
 

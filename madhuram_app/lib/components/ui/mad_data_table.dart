@@ -357,35 +357,46 @@ class _MadDataTableState<T> extends State<MadDataTable<T>> {
                 color: isDark ? AppTheme.darkBorder : AppTheme.lightBorder,
               ),
               const SizedBox(height: 12),
-              Wrap(
-                spacing: 16,
-                runSpacing: 8,
-                children: detailColumns.map((column) {
-                  return SizedBox(
-                    width: (responsive.screenWidth - 80) / 2,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          column.header,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500,
-                            color: isDark ? AppTheme.darkMutedForeground : AppTheme.lightMutedForeground,
-                          ),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final columnWidth = constraints.maxWidth > 260
+                      ? (constraints.maxWidth - 16) / 2
+                      : constraints.maxWidth;
+                  return Wrap(
+                    spacing: 16,
+                    runSpacing: 8,
+                    children: detailColumns.map((column) {
+                      return SizedBox(
+                        width: columnWidth,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              column.header,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w500,
+                                color: isDark
+                                    ? AppTheme.darkMutedForeground
+                                    : AppTheme.lightMutedForeground,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            DefaultTextStyle(
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: isDark
+                                    ? AppTheme.darkForeground
+                                    : AppTheme.lightForeground,
+                              ),
+                              child: column.cellBuilder(item),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 2),
-                        DefaultTextStyle(
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: isDark ? AppTheme.darkForeground : AppTheme.lightForeground,
-                          ),
-                          child: column.cellBuilder(item),
-                        ),
-                      ],
-                    ),
+                      );
+                    }).toList(),
                   );
-                }).toList(),
+                },
               ),
             ],
           ],

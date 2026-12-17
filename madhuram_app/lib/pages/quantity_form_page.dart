@@ -652,25 +652,35 @@ class _QuantityFormPageState extends State<QuantityFormPage> {
           Text(pickOr([row['description']]), style: TextStyle(color: ctx.fg)),
           const SizedBox(height: 10),
           for (final f in flats)
-            Row(key: ObjectKey(f), children: [
-              for (final (key, label) in const [('flat_no', 'Flat No'), ('C+K', 'C+K'), ('M', 'M')])
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ParityField(
-                      label: label,
-                      value: pickFirst([f[key]]),
-                      number: key != 'flat_no',
-                      onChanged: (v) => setSheet(() => f[key] = v),
+            Padding(
+              key: ObjectKey(f),
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ParityFormRow(
+                    minWidth: 96,
+                    children: [
+                      for (final (key, label) in const [('flat_no', 'Flat No'), ('C+K', 'C+K'), ('M', 'M')])
+                        ParityField(
+                          label: label,
+                          value: pickFirst([f[key]]),
+                          number: key != 'flat_no',
+                          onChanged: (v) => setSheet(() => f[key] = v),
+                        ),
+                    ],
+                  ),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: () => setSheet(() => flats.removeWhere((e) => identical(e, f))),
+                      icon: const Icon(LucideIcons.trash2, size: 15, color: dangerColor),
+                      label: const Text('Remove flat', style: TextStyle(color: dangerColor)),
                     ),
                   ),
-                ),
-              IconButton(
-                tooltip: 'Remove flat',
-                icon: const Icon(LucideIcons.trash2, size: 17, color: dangerColor),
-                onPressed: () => setSheet(() => flats.removeWhere((e) => identical(e, f))),
+                ],
               ),
-            ]),
+            ),
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton.icon(

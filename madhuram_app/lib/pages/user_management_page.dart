@@ -372,6 +372,10 @@ class _UserFormState extends State<_UserForm> {
   late final _email = TextEditingController(text: widget.existing?.email == '-' ? '' : widget.existing?.email ?? '');
   late final _phone = TextEditingController(text: widget.existing?.phone == '-' ? '' : widget.existing?.phone ?? '');
   final _password = TextEditingController();
+  late final _checkInTime = TextEditingController(
+      text: pickFirst([widget.existing?.raw['check_in_time'], widget.existing?.raw['checkInTime']]));
+  late final _checkOutTime = TextEditingController(
+      text: pickFirst([widget.existing?.raw['check_out_time'], widget.existing?.raw['checkOutTime']]));
   late String _role = widget.existing?.role ?? 'labour';
   late final Set<String> _projects = {
     for (final v in _assignedProjectValues(widget.existing?.raw ?? const {})) _projectValueId(v),
@@ -381,7 +385,7 @@ class _UserFormState extends State<_UserForm> {
 
   @override
   void dispose() {
-    for (final c in [_name, _username, _email, _phone, _password]) {
+    for (final c in [_name, _username, _email, _phone, _password, _checkInTime, _checkOutTime]) {
       c.dispose();
     }
     super.dispose();
@@ -395,6 +399,10 @@ class _UserFormState extends State<_UserForm> {
       'email': _email.text.trim(),
       'phone_number': _phone.text.trim(),
       'role': _role,
+      if (_role == 'labour') ...{
+        if (_checkInTime.text.trim().isNotEmpty) 'check_in_time': _checkInTime.text.trim(),
+        if (_checkOutTime.text.trim().isNotEmpty) 'check_out_time': _checkOutTime.text.trim(),
+      },
       'project_id': 0,
       'project': _projects.toList(),
     };
@@ -460,6 +468,15 @@ class _UserFormState extends State<_UserForm> {
           items: [for (final r in {..._knownRoles, _role}) DropdownMenuItem(value: r, child: Text(titleCase(r)))],
           onChanged: (v) => setState(() => _role = v ?? _role),
         ),
+        if (_role == 'labour') ...[
+          const SizedBox(height: 10),
+          ParityFormRow(
+            children: [
+              _field(_checkInTime, 'Check In Time', hint: 'e.g. 09:00'),
+              _field(_checkOutTime, 'Check Out Time', hint: 'e.g. 18:00'),
+            ],
+          ),
+        ],
         ParitySectionTitle(
           'Projects (${_projects.length})',
           trailing: TextButton(

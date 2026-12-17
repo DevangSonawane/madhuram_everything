@@ -61,7 +61,10 @@ class _NotificationsPageState extends State<NotificationsPage> {
     });
   }
 
-  bool _isRead(Map<String, dynamic> n) => (n['is_read'] ?? n['read']) == true;
+  bool _isRead(Map<String, dynamic> n) {
+    final v = n['is_read'] ?? n['read'];
+    return v == true || v == 1 || '$v'.trim().toLowerCase() == 'true' || '$v'.trim() == '1';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -90,7 +93,20 @@ class _NotificationsPageState extends State<NotificationsPage> {
             else
               for (final n in _items)
                 ParityCard(
-                  child: Row(
+                  padding: EdgeInsets.zero,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      border: Border(
+                        left: BorderSide(
+                          color: _isRead(n)
+                              ? Colors.transparent
+                              : AppTheme.primaryColor,
+                          width: _isRead(n) ? 0 : 4,
+                        ),
+                      ),
+                    ),
+                    padding: const EdgeInsets.all(14),
+                    child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Container(
@@ -134,6 +150,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                         ),
                       ),
                     ],
+                  ),
                   ),
                 ),
           ],

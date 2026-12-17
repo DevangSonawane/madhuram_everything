@@ -112,7 +112,15 @@ String? _projectSelectionRedirect({
   // selected project.
   const globalRoutes = {
     '/live-location',
+    '/attendance',
+    '/attendance/my',
     '/attendance/register',
+    '/inventory',
+    '/inventory/add',
+    '/projects/inventory/full',
+    '/projects/inventory/history',
+    '/projects/inventory/item-history',
+    '/activity-history',
     '/user-management',
     '/access-control',
     '/notifications',

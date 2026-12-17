@@ -235,58 +235,79 @@ class _VendorComparisonPageFullState extends State<VendorComparisonPageFull> {
           color: isDark ? AppTheme.darkBorder : AppTheme.lightBorder,
         ),
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isNarrow = constraints.maxWidth < 520;
+          final heading = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Price List Comparison',
+                style: TextStyle(
+                  fontSize: isNarrow ? 20 : 24,
+                  fontWeight: FontWeight.w700,
+                  color:
+                      isDark ? AppTheme.darkForeground : AppTheme.lightForeground,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Search once and compare latest vendor offers from active price lists.',
+                style: TextStyle(
+                  color: isDark
+                      ? AppTheme.darkMutedForeground
+                      : AppTheme.lightMutedForeground,
+                ),
+              ),
+            ],
+          );
+          final buttons = Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              MadButton(
+                icon: LucideIcons.arrowLeft,
+                text: 'Back',
+                variant: ButtonVariant.outline,
+                size: ButtonSize.sm,
+                onPressed: () {
+                  if (Navigator.of(context).canPop()) {
+                    Navigator.of(context).pop();
+                  } else {
+                    context.appPush('/projects');
+                  }
+                },
+              ),
+              MadButton(
+                icon: LucideIcons.refreshCw,
+                text: 'Refresh',
+                variant: ButtonVariant.outline,
+                size: ButtonSize.sm,
+                loading: _isLoading,
+                disabled: !_hasSearchQuery,
+                onPressed: () => _fetchComparisons(),
+              ),
+            ],
+          );
+          if (isNarrow) {
+            return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Price List Comparison',
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w700,
-                    color:
-                        isDark ? AppTheme.darkForeground : AppTheme.lightForeground,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Search once and compare latest vendor offers from active price lists.',
-                  style: TextStyle(
-                    color: isDark
-                        ? AppTheme.darkMutedForeground
-                        : AppTheme.lightMutedForeground,
-                  ),
-                ),
+                heading,
+                const SizedBox(height: 12),
+                buttons,
               ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          MadButton(
-            icon: LucideIcons.arrowLeft,
-            text: 'Back',
-            variant: ButtonVariant.outline,
-            size: ButtonSize.sm,
-            onPressed: () {
-              if (Navigator.of(context).canPop()) {
-                Navigator.of(context).pop();
-              } else {
-                context.appPush('/projects');
-              }
-            },
-          ),
-          const SizedBox(width: 8),
-          MadButton(
-            icon: LucideIcons.refreshCw,
-            text: 'Refresh',
-            variant: ButtonVariant.outline,
-            size: ButtonSize.sm,
-            loading: _isLoading,
-            disabled: !_hasSearchQuery,
-            onPressed: () => _fetchComparisons(),
-          ),
-        ],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: heading),
+              const SizedBox(width: 12),
+              buttons,
+            ],
+          );
+        },
       ),
     );
   }
@@ -379,12 +400,14 @@ class _VendorComparisonPageFullState extends State<VendorComparisonPageFull> {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 ),
                 const SizedBox(width: 10),
-                Text(
-                  'Loading comparison results...',
-                  style: TextStyle(
-                    color: isDark
-                        ? AppTheme.darkMutedForeground
-                        : AppTheme.lightMutedForeground,
+                Flexible(
+                  child: Text(
+                    'Loading comparison results...',
+                    style: TextStyle(
+                      color: isDark
+                          ? AppTheme.darkMutedForeground
+                          : AppTheme.lightMutedForeground,
+                    ),
                   ),
                 ),
               ],

@@ -208,10 +208,7 @@ class _InventoryItemHistoryPageState extends State<InventoryItemHistoryPage> {
 
   String get _pageLabel {
     final totalPages = (_pagination['total_pages'] ?? 1).toString();
-    final apiTotal = _pagination['total'] ?? _history.length;
-    final totalRecords = _history.isNotEmpty && _history.length < apiTotal
-        ? _history.length
-        : apiTotal;
+    final totalRecords = _pagination['total'] ?? _history.length;
     final current = _pagination['current_page'] ?? _page;
     return 'Page $current of $totalPages | Total $totalRecords records';
   }

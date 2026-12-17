@@ -56,29 +56,48 @@ class AppTheme {
     letterSpacing: 0,
   );
 
+  /// Enables bundled Inter fallback for display/number typography in tests.
+  static bool useBundledFallbackFontsForTest = false;
+
   /// Headings: Plus Jakarta Sans, like the web's `font-display`.
   static TextStyle display({
     double size = 18,
     FontWeight weight = FontWeight.w700,
     Color? color,
-  }) => GoogleFonts.plusJakartaSans(
-    fontSize: size,
-    fontWeight: weight,
-    color: color,
-    letterSpacing: -0.025 * size,
-  );
+  }) => useBundledFallbackFontsForTest
+      ? TextStyle(
+          fontFamily: 'Inter',
+          fontSize: size,
+          fontWeight: weight,
+          color: color,
+          letterSpacing: -0.025 * size,
+        )
+      : GoogleFonts.plusJakartaSans(
+          fontSize: size,
+          fontWeight: weight,
+          color: color,
+          letterSpacing: -0.025 * size,
+        );
 
   /// Figures: JetBrains Mono, like the web's `.num`.
   static TextStyle number({
     double size = 14,
     FontWeight weight = FontWeight.w700,
     Color? color,
-  }) => GoogleFonts.jetBrainsMono(
-    fontSize: size,
-    fontWeight: weight,
-    color: color,
-    fontFeatures: const [FontFeature.tabularFigures()],
-  );
+  }) => useBundledFallbackFontsForTest
+      ? TextStyle(
+          fontFamily: 'Inter',
+          fontSize: size,
+          fontWeight: weight,
+          color: color,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        )
+      : GoogleFonts.jetBrainsMono(
+          fontSize: size,
+          fontWeight: weight,
+          color: color,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        );
 
   /// Small uppercase field label, like the web's `.label`.
   static TextStyle label(bool dark) => TextStyle(
@@ -160,9 +179,11 @@ class AppTheme {
         style: ElevatedButton.styleFrom(
           backgroundColor: primaryColor,
           foregroundColor: Colors.white,
+          minimumSize: const Size(44, 44),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           textStyle: _buttonText,
           elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         ),
       ),
@@ -171,6 +192,7 @@ class AppTheme {
           backgroundColor: primaryColor,
           foregroundColor: Colors.white,
           minimumSize: const Size(44, 44),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           textStyle: _buttonText,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -213,17 +235,22 @@ class AppTheme {
         style: OutlinedButton.styleFrom(
           backgroundColor: lightCard,
           foregroundColor: lightForeground,
+          minimumSize: const Size(44, 44),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           textStyle: _buttonText,
           side: const BorderSide(color: lightBorder),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: primaryColor,
+          minimumSize: const Size(0, 40),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           textStyle: _buttonText,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         ),
       ),
       dividerTheme: DividerThemeData(color: lightBorder, thickness: 1),
@@ -325,9 +352,11 @@ class AppTheme {
         style: ElevatedButton.styleFrom(
           backgroundColor: primaryColor,
           foregroundColor: Colors.white,
+          minimumSize: const Size(44, 44),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           textStyle: _buttonText,
           elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         ),
       ),
@@ -336,6 +365,7 @@ class AppTheme {
           backgroundColor: primaryColor,
           foregroundColor: Colors.white,
           minimumSize: const Size(44, 44),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           textStyle: _buttonText,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -378,17 +408,22 @@ class AppTheme {
         style: OutlinedButton.styleFrom(
           backgroundColor: darkCard,
           foregroundColor: darkForeground,
+          minimumSize: const Size(44, 44),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           textStyle: _buttonText,
           side: const BorderSide(color: darkBorder),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: primaryColor,
+          minimumSize: const Size(0, 40),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           textStyle: _buttonText,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         ),
       ),
       dividerTheme: DividerThemeData(color: darkBorder, thickness: 1),

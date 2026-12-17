@@ -12,6 +12,7 @@ import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
 import '../../services/api_client.dart';
+import 'parity_actions.dart';
 import 'parity_kit.dart';
 
 num? _locationNumber(String v) => v.trim().isEmpty ? null : num.tryParse(v.trim());
@@ -250,13 +251,14 @@ class _ProjectFormState extends State<_ProjectForm> {
                     Expanded(child: _field('estimate_value', 'Estimate Value', keyboard: numKb)),
                   ]),
                   _field('wo_number', 'WO Number'),
-                  Row(children: [
-                    Expanded(child: _field('flats', 'Flats', keyboard: TextInputType.number)),
-                    const SizedBox(width: 10),
-                    Expanded(child: _field('toilets', 'Toilets / flat', keyboard: TextInputType.number)),
-                    const SizedBox(width: 10),
-                    Expanded(child: _field('refuge_flat', 'Refuge / flat', keyboard: TextInputType.number)),
-                  ]),
+                  ParityFormRow(
+                    minWidth: 110,
+                    children: [
+                      _field('flats', 'Flats', keyboard: TextInputType.number),
+                      _field('toilets', 'Toilets / flat', keyboard: TextInputType.number),
+                      _field('refuge_flat', 'Refuge / flat', keyboard: TextInputType.number),
+                    ],
+                  ),
                   const ParitySectionTitle('Site location (attendance fence)'),
                   _SitePicker(
                     latitude: _c['location_latitude']!,

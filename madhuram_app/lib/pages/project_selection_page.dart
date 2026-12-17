@@ -261,75 +261,94 @@ class _ProjectSelectionPageState extends ConsumerState<ProjectSelectionPage> {
     bool isDark,
     Responsive responsive,
   ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          'Welcome, ${auth.userName ?? 'User'}',
-          style: AppTheme.display(
-            size: responsive.value(mobile: 24, tablet: 32, desktop: 32),
-            color: isDark ? AppTheme.darkForeground : AppTheme.ink950,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'Select a project to continue to the dashboard.',
-          style: TextStyle(fontSize: 15, color: context.mutedForeground),
-        ),
-        const SizedBox(height: 12),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            decoration: BoxDecoration(
-              color: AppTheme.brand50,
-              borderRadius: BorderRadius.circular(99),
-              border: Border.all(color: AppTheme.brand200),
-            ),
-            child: const Text(
-              'Projects Delivered: 50+',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: AppTheme.brand700,
+    return RefreshIndicator(
+      onRefresh: _loadProjects,
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(bottom: 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Welcome, ${auth.userName ?? 'User'}',
+              style: AppTheme.display(
+                size: responsive.value(mobile: 24, tablet: 32, desktop: 32),
+                color: isDark ? AppTheme.darkForeground : AppTheme.ink950,
               ),
             ),
-          ),
-        ),
-        const SizedBox(height: 16),
-        MadSearchInput(
-          controller: _search,
-          hintText: 'Search projects…',
-          onChanged: (_) => setState(() {}),
-          onClear: () => setState(() {}),
-        ),
-        if (canCreate(context.appAuth.user, 'project')) ...[
-          const SizedBox(height: 12),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: MadButton(
-              icon: LucideIcons.plus,
-              text: 'New Project',
-              onPressed: () => _openProjectForm(),
+            const SizedBox(height: 4),
+            Text(
+              'Select a project to continue to the dashboard.',
+              style: TextStyle(fontSize: 15, color: context.mutedForeground),
             ),
-          ),
-        ],
-        const SizedBox(height: 16),
-        Expanded(child: _buildContent(isDark, responsive, auth.isAdmin)),
-      ],
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                decoration: BoxDecoration(
+                  color: AppTheme.brand50,
+                  borderRadius: BorderRadius.circular(99),
+                  border: Border.all(color: AppTheme.brand200),
+                ),
+                child: const Text(
+                  'Projects Delivered: 50+',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.brand700,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            if (canCreate(context.appAuth.user, 'project')) ...[
+              Row(
+                children: [
+                  Expanded(
+                    child: MadSearchInput(
+                      controller: _search,
+                      hintText: 'Search projects…',
+                      onChanged: (_) => setState(() {}),
+                      onClear: () => setState(() {}),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  MadButton(
+                    icon: LucideIcons.plus,
+                    text: responsive.isMobile ? 'New' : 'New Project',
+                    onPressed: () => _openProjectForm(),
+                  ),
+                ],
+              ),
+            ] else
+              MadSearchInput(
+                controller: _search,
+                hintText: 'Search projects…',
+                onChanged: (_) => setState(() {}),
+                onClear: () => setState(() {}),
+              ),
+            const SizedBox(height: 16),
+            _buildContent(isDark, responsive, auth.isAdmin),
+          ],
+        ),
+      ),
     );
   }
 
   Widget _buildContent(bool isDark, Responsive responsive, bool isAdmin) {
     if (_isLoading) {
-      return const Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            CircularProgressIndicator(),
-            SizedBox(height: 16),
-            Text('Loading projects...'),
-          ],
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 48),
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircularProgressIndicator(),
+              SizedBox(height: 16),
+              Text('Loading projects...'),
+            ],
+          ),
         ),
       );
     }
@@ -339,7 +358,7 @@ class _ProjectSelectionPageState extends ConsumerState<ProjectSelectionPage> {
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
                 Icons.error_outline,
@@ -393,24 +412,17 @@ class _ProjectSelectionPageState extends ConsumerState<ProjectSelectionPage> {
 
     final columns = responsive.value(mobile: 1, tablet: 2, desktop: 3);
     const gap = 20.0;
-    return RefreshIndicator(
-      onRefresh: _loadProjects,
-      child: LayoutBuilder(
-        builder: (context, box) => SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.only(bottom: 24),
-          child: Wrap(
-            spacing: gap,
-            runSpacing: gap,
-            children: [
-              for (final project in _filteredProjects)
-                SizedBox(
-                  width: (box.maxWidth - gap * (columns - 1)) / columns,
-                  child: _buildProjectCard(project, isDark, responsive, isAdmin),
-                ),
-            ],
-          ),
-        ),
+    return LayoutBuilder(
+      builder: (context, box) => Wrap(
+        spacing: gap,
+        runSpacing: gap,
+        children: [
+          for (final project in _filteredProjects)
+            SizedBox(
+              width: (box.maxWidth - gap * (columns - 1)) / columns,
+              child: _buildProjectCard(project, isDark, responsive, isAdmin),
+            ),
+        ],
       ),
     );
   }
@@ -430,12 +442,20 @@ class _ProjectSelectionPageState extends ConsumerState<ProjectSelectionPage> {
     ].any((v) => (v ?? '').toString().isNotEmpty);
     final started = DateTime.tryParse(project.startDate ?? '')?.toLocal();
     Widget iconButton(IconData icon, String tip, Color color, VoidCallback onTap) =>
-        IconButton(
-          tooltip: tip,
-          icon: Icon(icon, size: 16, color: color),
-          onPressed: onTap,
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+        Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: isDark ? AppTheme.darkBorder : AppTheme.lightBorder,
+            ),
+          ),
+          child: IconButton(
+            tooltip: tip,
+            icon: Icon(icon, size: 16, color: color),
+            onPressed: onTap,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(width: 42, height: 42),
+          ),
         );
 
     return MadCard(
@@ -527,9 +547,11 @@ class _ProjectSelectionPageState extends ConsumerState<ProjectSelectionPage> {
                       iconButton(LucideIcons.pencil, 'Edit project', context.mutedForeground,
                           () => _openProjectForm(projectId: project.id)),
                     ],
-                    if (isAdmin || canDelete(user, 'project'))
+                    if (isAdmin || canDelete(user, 'project')) ...[
+                      const SizedBox(width: 8),
                       iconButton(LucideIcons.trash2, 'Delete project', AppTheme.lightDestructive,
                           () => _showDeleteProjectConfirm(project)),
+                    ],
                   ],
                 ),
               ],

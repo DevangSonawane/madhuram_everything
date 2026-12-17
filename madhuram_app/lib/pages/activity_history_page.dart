@@ -42,14 +42,19 @@ class _ActivityHistoryPageState extends State<ActivityHistoryPage> {
   int _offset = 0;
   String _entityType = '';
   String _action = '';
-  bool _projectOnly = true;
+  bool _projectOnly = false;
   final _entityId = TextEditingController();
   final _userId = TextEditingController();
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && (context.appProject.selectedProjectId ?? '').isNotEmpty) {
+        _projectOnly = true;
+      }
+      _load();
+    });
   }
 
   @override
@@ -92,64 +97,106 @@ class _ActivityHistoryPageState extends State<ActivityHistoryPage> {
   }
 
   Widget _dropdown(String label, String value, Map<String, String> options, ValueChanged<String> onChanged) {
-    return SizedBox(
-      width: 170,
-      child: DropdownButtonFormField<String>(
-        initialValue: value,
-        isDense: true,
-        decoration: InputDecoration(labelText: label, isDense: true, border: const OutlineInputBorder()),
-        items: [for (final e in options.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
-        onChanged: (v) => onChanged(v ?? ''),
-      ),
+    return DropdownButtonFormField<String>(
+      initialValue: value,
+      isExpanded: true,
+      isDense: true,
+      decoration: InputDecoration(labelText: label, isDense: true, border: const OutlineInputBorder()),
+      items: [
+        for (final e in options.entries)
+          DropdownMenuItem(
+            value: e.key,
+            child: Text(e.value, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+      ],
+      onChanged: (v) => onChanged(v ?? ''),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final projectName = context.appProject.selectedProjectName ?? 'this project';
+    final selectedProjectId = context.appProject.selectedProjectId ?? '';
+    final projectName = context.appProject.selectedProjectName ?? 'selected project';
     return ProtectedRoute(
       title: 'Activity History',
       route: '/activity-history',
+      requireProject: false,
       child: RefreshIndicator(
         onRefresh: () => _load(),
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
-            const ParityHeader(
+            ParityHeader(
               title: 'Activity History',
               description: 'Who created, updated or deleted what, and when.',
+              actions: [
+                IconButton(
+                  tooltip: 'Refresh',
+                  onPressed: () => _load(),
+                  icon: const Icon(LucideIcons.refreshCw, size: 18),
+                ),
+              ],
             ),
             ParityCard(
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text('Filters', style: TextStyle(fontWeight: FontWeight.w700, color: context.fg)),
-                  const SizedBox(height: 10),
-                  Wrap(spacing: 10, runSpacing: 10, children: [
-                    _dropdown('Entity Type', _entityType, _entityTypes, (v) => setState(() => _entityType = v)),
-                    _dropdown('Action', _action, _actions, (v) => setState(() => _action = v)),
-                    SizedBox(
-                      width: 170,
-                      child: TextField(
-                        controller: _entityId,
-                        decoration: const InputDecoration(
-                            labelText: 'Entity ID', hintText: 'Record id', isDense: true, border: OutlineInputBorder()),
-                      ),
-                    ),
-                    SizedBox(
-                      width: 170,
-                      child: TextField(
-                        controller: _userId,
-                        decoration: const InputDecoration(
-                            labelText: 'User ID', hintText: 'User id', isDense: true, border: OutlineInputBorder()),
-                      ),
-                    ),
-                  ]),
+                  const SizedBox(height: 12),
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      const spacing = 10.0;
+                      final columns = constraints.maxWidth >= 520
+                          ? 4
+                          : (constraints.maxWidth >= 340 ? 2 : 1);
+                      final fieldWidth =
+                          (constraints.maxWidth - spacing * (columns - 1)) / columns;
+                      final fields = [
+                        _dropdown('Entity Type', _entityType, _entityTypes,
+                            (v) => setState(() => _entityType = v)),
+                        _dropdown('Action', _action, _actions,
+                            (v) => setState(() => _action = v)),
+                        TextField(
+                          controller: _entityId,
+                          decoration: const InputDecoration(
+                            labelText: 'Entity ID',
+                            hintText: 'Record id',
+                            isDense: true,
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                        TextField(
+                          controller: _userId,
+                          decoration: const InputDecoration(
+                            labelText: 'User ID',
+                            hintText: 'User id',
+                            isDense: true,
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ];
+                      return Wrap(
+                        spacing: spacing,
+                        runSpacing: 12,
+                        children: [
+                          for (final field in fields)
+                            SizedBox(width: fieldWidth, child: field),
+                        ],
+                      );
+                    },
+                  ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: Text('Only $projectName', style: const TextStyle(fontSize: 13)),
-                    value: _projectOnly,
-                    onChanged: (v) => setState(() => _projectOnly = v),
+                    title: Text(
+                      selectedProjectId.isEmpty
+                          ? 'Only selected project (none selected)'
+                          : 'Only $projectName',
+                      style: const TextStyle(fontSize: 13),
+                    ),
+                    value: selectedProjectId.isNotEmpty && _projectOnly,
+                    onChanged: selectedProjectId.isEmpty
+                        ? null
+                        : (v) => setState(() => _projectOnly = v),
                   ),
                   FilledButton.icon(
                     onPressed: () => _load(offset: 0),

@@ -288,9 +288,10 @@ class _VendorPriceListCreatePageState extends State<VendorPriceListCreatePage> {
       ValueChanged<String>? onFieldChanged,
     }) {
       final value = row[key] ?? '';
-      return SizedBox(
-        width: 240,
-        child: Column(
+      return LayoutBuilder(
+        builder: (context, constraints) => SizedBox(
+          width: constraints.maxWidth < 250 ? constraints.maxWidth : 240,
+          child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
@@ -324,6 +325,7 @@ class _VendorPriceListCreatePageState extends State<VendorPriceListCreatePage> {
             ),
           ],
         ),
+      ),
       );
     }
 
@@ -676,15 +678,19 @@ class _VendorPriceListCreatePageState extends State<VendorPriceListCreatePage> {
                           children: [
                             Row(
                               children: [
-                                Text(
-                                  _uploadedItems.isNotEmpty
-                                      ? 'Edit Uploaded Items'
-                                      : 'Manual Item Entry',
-                                  style: AppTheme.display(
-                                    size: 18,
+                                Expanded(
+                                  child: Text(
+                                    _uploadedItems.isNotEmpty
+                                        ? 'Edit Uploaded Items'
+                                        : 'Manual Item Entry',
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTheme.display(
+                                      size: 18,
+                                    ),
                                   ),
                                 ),
-                                const Spacer(),
+                                const SizedBox(width: 8),
                                 MadButton(
                                   text: 'Add Item',
                                   icon: LucideIcons.plus,
@@ -727,21 +733,25 @@ class _VendorPriceListCreatePageState extends State<VendorPriceListCreatePage> {
                     ),
                   ],
                   const SizedBox(height: 12),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      MadButton(
-                        text: 'Cancel',
-                        variant: ButtonVariant.outline,
-                        onPressed: () => Navigator.pop(context),
-                      ),
-                      const SizedBox(width: 8),
-                      MadButton(
-                        text: _creating ? 'Creating...' : 'Create Price List',
-                        loading: _creating,
-                        onPressed: _creating ? null : _createPriceList,
-                      ),
-                    ],
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      alignment: WrapAlignment.end,
+                      children: [
+                        MadButton(
+                          text: 'Cancel',
+                          variant: ButtonVariant.outline,
+                          onPressed: () => Navigator.pop(context),
+                        ),
+                        MadButton(
+                          text: _creating ? 'Creating...' : 'Create Price List',
+                          loading: _creating,
+                          onPressed: _creating ? null : _createPriceList,
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 20),
                 ],

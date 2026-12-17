@@ -187,8 +187,8 @@ InputDecoration _decoration(BuildContext context, {String? hint, Widget? suffix}
       hintText: hint,
       hintStyle: TextStyle(fontSize: 14, color: context.mutedFg.withValues(alpha: 0.75)),
       isDense: true,
-      constraints: const BoxConstraints(minHeight: 46),
-      suffixIconConstraints: const BoxConstraints(minWidth: 42, minHeight: 44),
+      constraints: const BoxConstraints(minHeight: 48),
+      suffixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 44),
       filled: true,
       fillColor: context.cardBg,
       suffixIcon: suffix,
@@ -324,8 +324,17 @@ class ParityDropdown extends StatelessWidget {
             itemHeight: 48,
             icon: Icon(LucideIcons.chevronDown, size: 16, color: context.mutedFg),
             value: known ? value : null,
-            hint: Text(hint, style: TextStyle(fontSize: 14, color: context.mutedFg)),
-            style: TextStyle(fontSize: 14, color: context.fg),
+            hint: Text(
+              hint,
+              style: DefaultTextStyle.of(context).style.copyWith(
+                    fontSize: 14,
+                    color: context.mutedFg,
+                  ),
+            ),
+            style: DefaultTextStyle.of(context).style.copyWith(
+                  fontSize: 14,
+                  color: context.fg,
+                ),
             dropdownColor: context.cardBg,
             items: [
               for (final o in options)
@@ -375,12 +384,17 @@ class ParityDateField extends StatelessWidget {
                   ? const Icon(LucideIcons.calendar, size: 16)
                   : IconButton(
                       tooltip: 'Clear date',
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+                      visualDensity: VisualDensity.compact,
                       icon: const Icon(LucideIcons.x, size: 16),
                       onPressed: () => onChanged(''),
                     ),
             ),
             child: Text(
               value.isEmpty ? hint : formatDate(value),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 14, color: value.isEmpty ? context.mutedFg : context.fg),
             ),
           ),
@@ -392,7 +406,7 @@ class ParityDateField extends StatelessWidget {
 class ParityFormRow extends StatelessWidget {
   final List<Widget> children;
   final double minWidth;
-  const ParityFormRow({super.key, required this.children, this.minWidth = 150});
+  const ParityFormRow({super.key, required this.children, this.minWidth = 170});
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {

@@ -649,15 +649,15 @@ class _BOQPageState extends State<BOQPage> {
   ) {
     final isMobile = responsive.isMobile;
     final formatButtonLabel = _activeClient.isEmpty
-        ? 'Select BOQ Format'
+        ? (isMobile ? 'BOQ Format' : 'Select BOQ Format')
         : _clientDisplayName(_activeClient);
     final fileLabel = !_canImportPdf
         ? (!hasProjectSelected
-              ? 'Select project first'
-              : 'Select BOQ format first')
+              ? (isMobile ? 'No Project' : 'Select project first')
+              : (isMobile ? 'Format First' : 'Select BOQ format first'))
         : _selectedFile != null
         ? (_extracting ? 'Extracting…' : _selectedFileLabel())
-        : 'Import BOQ PDF';
+        : (isMobile ? 'Import PDF' : 'Import BOQ PDF');
 
     final actions = <Widget>[
       if (canCreate(context.appAuth.user, 'boq'))
@@ -672,71 +672,15 @@ class _BOQPageState extends State<BOQPage> {
         ),
       if (canCreate(context.appAuth.user, 'boq'))
         Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            InkWell(
-              onTap: _canImportPdf ? _pickPdfFile : null,
-              borderRadius: BorderRadius.circular(10),
-              child: Container(
-                constraints: const BoxConstraints(minHeight: 40),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: isDark ? AppTheme.darkBorder : AppTheme.lightBorder,
-                  ),
-                  color: _canImportPdf
-                      ? (isDark
-                            ? AppTheme.darkMuted.withValues(alpha: 0.25)
-                            : AppTheme.lightMuted.withValues(alpha: 0.35))
-                      : (isDark
-                            ? AppTheme.darkMuted.withValues(alpha: 0.12)
-                            : AppTheme.lightMuted.withValues(alpha: 0.2)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.max,
-                  children: [
-                    if (_extracting)
-                      const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    else
-                      Icon(
-                        LucideIcons.upload,
-                        size: 16,
-                        color: _canImportPdf
-                            ? (isDark
-                                  ? AppTheme.darkForeground
-                                  : AppTheme.lightForeground)
-                            : (isDark
-                                  ? AppTheme.darkMutedForeground
-                                  : AppTheme.lightMutedForeground),
-                      ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        fileLabel,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: _canImportPdf
-                              ? (isDark
-                                    ? AppTheme.darkForeground
-                                    : AppTheme.lightForeground)
-                              : (isDark
-                                    ? AppTheme.darkMutedForeground
-                                    : AppTheme.lightMutedForeground),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+            MadButton(
+              text: fileLabel,
+              icon: LucideIcons.upload,
+              variant: ButtonVariant.outline,
+              disabled: !_canImportPdf || _extracting,
+              loading: _extracting,
+              onPressed: _canImportPdf ? _pickPdfFile : null,
             ),
             if (_extractError != null) ...[
               const SizedBox(height: 4),
@@ -773,7 +717,7 @@ class _BOQPageState extends State<BOQPage> {
         ),
       if (_selectedIds.length > 1 && canEdit(context.appAuth.user, 'boq'))
         MadButton(
-          text: 'Merge Selected (${_selectedIds.length})',
+          text: 'Merge (${_selectedIds.length})',
           icon: LucideIcons.merge,
           variant: ButtonVariant.outline,
           onPressed: _mergeSelected,
@@ -781,7 +725,7 @@ class _BOQPageState extends State<BOQPage> {
       if (_hasSelection)
         if (canDelete(context.appAuth.user, 'boq'))
           MadButton(
-            text: 'Delete Selected (${_selectedIds.length})',
+            text: 'Delete (${_selectedIds.length})',
             icon: LucideIcons.trash2,
             variant: ButtonVariant.destructive,
             disabled: !hasProjectSelected || _bulkDeleting,
@@ -793,14 +737,24 @@ class _BOQPageState extends State<BOQPage> {
       child: Padding(
         padding: EdgeInsets.all(isMobile ? 12 : 14),
         child: isMobile
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final action in actions) ...[
-                    SizedBox(width: double.infinity, child: action),
-                    const SizedBox(height: 8),
-                  ],
-                ],
+            ? LayoutBuilder(
+                builder: (context, constraints) {
+                  const spacing = 8.0;
+                  final cellWidth = (constraints.maxWidth - spacing) / 2;
+                  return Wrap(
+                    spacing: spacing,
+                    runSpacing: spacing,
+                    children: [
+                      for (var i = 0; i < actions.length; i++)
+                        SizedBox(
+                          width: (actions.length.isOdd && i == actions.length - 1)
+                              ? constraints.maxWidth
+                              : cellWidth,
+                          child: actions[i],
+                        ),
+                    ],
+                  );
+                },
               )
             : Wrap(spacing: 10, runSpacing: 10, children: actions),
       ),
@@ -817,6 +771,7 @@ class _BOQPageState extends State<BOQPage> {
 
     final client = await showModalBottomSheet<String>(
       context: context,
+      isScrollControlled: true,
       builder: (sheetContext) {
         final isDark = Theme.of(sheetContext).brightness == Brightness.dark;
         final options = const [
@@ -825,8 +780,13 @@ class _BOQPageState extends State<BOQPage> {
           ('Rustomjee', _rustomjeeFormat, 'Rustomjee table-row format'),
         ];
         return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              16,
+              16,
+              16 + MediaQuery.viewInsetsOf(sheetContext).bottom,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -1083,17 +1043,20 @@ class _BOQPageState extends State<BOQPage> {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  MadSearchInput(
-                    controller: _searchController,
-                    hintText: 'Search by section, code, description...',
-                    onChanged: (value) => setState(() {
-                      _searchQuery = value;
-                      _currentPage = 1;
-                    }),
-                    onClear: () => setState(() {
-                      _searchQuery = '';
-                      _currentPage = 1;
-                    }),
+                  SizedBox(
+                    width: double.infinity,
+                    child: MadSearchInput(
+                      controller: _searchController,
+                      hintText: 'Search by section, code, description...',
+                      onChanged: (value) => setState(() {
+                        _searchQuery = value;
+                        _currentPage = 1;
+                      }),
+                      onClear: () => setState(() {
+                        _searchQuery = '';
+                        _currentPage = 1;
+                      }),
+                    ),
                   ),
                 ] else
                   Row(
@@ -1181,11 +1144,13 @@ class _BOQPageState extends State<BOQPage> {
               ),
             ),
           SizedBox(
-            height: responsive.value(
-              mobile: 420.0,
-              tablet: 470.0,
-              desktop: 520.0,
-            ),
+            height: responsive.isMobile
+                ? (MediaQuery.sizeOf(context).height * 0.55).clamp(220.0, 420.0)
+                : responsive.value(
+                    mobile: 420.0,
+                    tablet: 470.0,
+                    desktop: 520.0,
+                  ),
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: SizedBox(
@@ -1622,7 +1587,7 @@ class _BOQPageState extends State<BOQPage> {
 
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(48),
+        padding: EdgeInsets.all(Responsive(context).isMobile ? 24 : 48),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -1658,17 +1623,18 @@ class _BOQPageState extends State<BOQPage> {
             ),
             if (_searchQuery.isEmpty && hasProjectSelected) ...[
               const SizedBox(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+              Wrap(
+                spacing: 12,
+                runSpacing: 10,
+                alignment: WrapAlignment.center,
                 children: [
                   if (canCreate(context.appAuth.user, 'boq'))
                     MadButton(
-                      text: 'Import PDF',
+                      text: 'Import BOQ',
                       icon: LucideIcons.fileUp,
                       variant: ButtonVariant.outline,
                       onPressed: () => _showImportDialog(),
                     ),
-                  const SizedBox(width: 12),
                   if (canCreate(context.appAuth.user, 'boq'))
                     MadButton(
                       text: 'Add Item',
@@ -1687,7 +1653,7 @@ class _BOQPageState extends State<BOQPage> {
   Widget _buildErrorState(bool isDark, String message) {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(48),
+        padding: EdgeInsets.all(Responsive(context).isMobile ? 24 : 48),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -1763,118 +1729,135 @@ class _BOQPageState extends State<BOQPage> {
   void _showImportDialog() {
     showDialog(
       context: context,
-      builder: (context) {
-        final isDark = Theme.of(context).brightness == Brightness.dark;
+      builder: (dialogContext) {
+        final isDark = Theme.of(dialogContext).brightness == Brightness.dark;
+        final stack = MediaQuery.sizeOf(dialogContext).width < 360;
+        final excelCard = InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: () {
+            Navigator.pop(dialogContext);
+            _importFromExcel();
+          },
+          child: Container(
+            padding: EdgeInsets.all(stack ? 14 : 18),
+            decoration: BoxDecoration(
+              border: Border.all(
+                color: isDark ? AppTheme.darkBorder : AppTheme.lightBorder,
+              ),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Column(
+              children: [
+                const Icon(
+                  LucideIcons.fileSpreadsheet,
+                  size: 28,
+                  color: Color(0xFF22C55E),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Excel File',
+                  style: TextStyle(fontWeight: FontWeight.w500),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '.xlsx',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: isDark
+                        ? AppTheme.darkMutedForeground
+                        : AppTheme.lightMutedForeground,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+        final pdfCard = InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: () {
+            Navigator.pop(dialogContext);
+            if (_activeClient.isEmpty) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Select a BOQ format first to import PDF'),
+                ),
+              );
+              _showFormatDialog();
+            } else {
+              _importFromPdf();
+            }
+          },
+          child: Container(
+            padding: EdgeInsets.all(stack ? 14 : 18),
+            decoration: BoxDecoration(
+              border: Border.all(
+                color: isDark ? AppTheme.darkBorder : AppTheme.lightBorder,
+              ),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Column(
+              children: [
+                const Icon(
+                  LucideIcons.fileText,
+                  size: 28,
+                  color: Color(0xFFE15C74),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'PDF File',
+                  style: TextStyle(fontWeight: FontWeight.w500),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '.pdf',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: isDark
+                        ? AppTheme.darkMutedForeground
+                        : AppTheme.lightMutedForeground,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
         return AlertDialog(
           title: const Text('Import BOQ'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Select a file to import BOQ items',
-                style: TextStyle(
-                  color: isDark
-                      ? AppTheme.darkMutedForeground
-                      : AppTheme.lightMutedForeground,
-                ),
-              ),
-              const SizedBox(height: 24),
-              Row(
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 400),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Expanded(
-                    child: InkWell(
-                      onTap: () {
-                        Navigator.pop(context);
-                        _importFromExcel();
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.all(20),
-                        decoration: BoxDecoration(
-                          border: Border.all(
-                            color: isDark
-                                ? AppTheme.darkBorder
-                                : AppTheme.lightBorder,
-                          ),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Column(
-                          children: [
-                            Icon(
-                              LucideIcons.fileSpreadsheet,
-                              size: 32,
-                              color: const Color(0xFF22C55E),
-                            ),
-                            const SizedBox(height: 8),
-                            const Text(
-                              'Excel File',
-                              style: TextStyle(fontWeight: FontWeight.w500),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              '.xlsx, .xls',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: isDark
-                                    ? AppTheme.darkMutedForeground
-                                    : AppTheme.lightMutedForeground,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                  Text(
+                    'Select a file to import BOQ items',
+                    style: TextStyle(
+                      color: isDark
+                          ? AppTheme.darkMutedForeground
+                          : AppTheme.lightMutedForeground,
                     ),
                   ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: InkWell(
-                      onTap: () {
-                        Navigator.pop(context);
-                        _importFromPdf();
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.all(20),
-                        decoration: BoxDecoration(
-                          border: Border.all(
-                            color: isDark
-                                ? AppTheme.darkBorder
-                                : AppTheme.lightBorder,
-                          ),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Column(
-                          children: [
-                            Icon(
-                              LucideIcons.fileText,
-                              size: 32,
-                              color: const Color(0xFFE15C74),
-                            ),
-                            const SizedBox(height: 8),
-                            const Text(
-                              'PDF File',
-                              style: TextStyle(fontWeight: FontWeight.w500),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              '.pdf',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: isDark
-                                    ? AppTheme.darkMutedForeground
-                                    : AppTheme.lightMutedForeground,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                  const SizedBox(height: 20),
+                  if (stack)
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [excelCard, const SizedBox(height: 12), pdfCard],
+                    )
+                  else
+                    Row(
+                      children: [
+                        Expanded(child: excelCard),
+                        const SizedBox(width: 12),
+                        Expanded(child: pdfCard),
+                      ],
                     ),
-                  ),
                 ],
               ),
-            ],
+            ),
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: () => Navigator.pop(dialogContext),
               child: const Text('Cancel'),
             ),
           ],

@@ -113,6 +113,10 @@ class _MadTabsState extends State<MadTabs> with SingleTickerProviderStateMixin {
       child: TabBar(
         controller: _tabController,
         isScrollable: true,
+        tabAlignment: TabAlignment.start,
+        padding: EdgeInsets.zero,
+        labelPadding: EdgeInsets.zero,
+        indicatorPadding: EdgeInsets.zero,
         indicator: BoxDecoration(
           color: isDark ? AppTheme.darkCard : Colors.white,
           borderRadius: BorderRadius.circular(6),
@@ -146,6 +150,9 @@ class _MadTabsState extends State<MadTabs> with SingleTickerProviderStateMixin {
     return TabBar(
       controller: _tabController,
       isScrollable: true,
+      tabAlignment: TabAlignment.start,
+      padding: EdgeInsets.zero,
+      labelPadding: EdgeInsets.zero,
       indicatorColor: AppTheme.primaryColor,
       indicatorWeight: 2,
       labelColor: isDark ? AppTheme.darkForeground : AppTheme.lightForeground,
@@ -221,21 +228,24 @@ class _MadTabsState extends State<MadTabs> with SingleTickerProviderStateMixin {
   Widget _buildTab(MadTabItem tab) {
     return Tab(
       height: 36,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (tab.icon != null) ...[
-            Icon(tab.icon, size: 16),
-            const SizedBox(width: 8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (tab.icon != null) ...[
+              Icon(tab.icon, size: 16),
+              const SizedBox(width: 8),
+            ],
+            Text(
+              tab.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              softWrap: false,
+            ),
           ],
-          Text(
-            tab.label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            softWrap: false,
-          ),
-        ],
+        ),
       ),
     );
   }

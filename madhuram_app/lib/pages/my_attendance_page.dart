@@ -3,6 +3,7 @@ import '../utils/access_control.dart' show isAdminUser;
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../components/layout/main_layout.dart';
+import '../components/parity/parity_kit.dart';
 import '../components/ui/components.dart';
 import '../models/user.dart';
 import '../services/api_client.dart';
@@ -313,7 +314,10 @@ class _MyAttendancePageState extends State<MyAttendancePage> {
       if (!mounted) return;
       if (result['success'] == true) {
         final data = result['data'];
-        final list = data is List ? data : const [];
+        final rawList = data is List
+            ? data
+            : (data is Map ? (data['users'] ?? data['data'] ?? data['items']) : null);
+        final list = rawList is List ? rawList : const [];
         users =
             list
                 .whereType<Map>()
@@ -385,68 +389,97 @@ class _MyAttendancePageState extends State<MyAttendancePage> {
             final toLabel = DateFormat('dd MMM yyyy').format(toDate);
             return AlertDialog(
               title: const Text('Leave'),
-              content: SizedBox(
-                width: 420,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    DropdownButtonFormField<String>(
-                      value: selectedUser.id,
-                      items: users
-                          .map(
-                            (u) => DropdownMenuItem(
-                              value: u.id,
-                              child: Text(u.name.isNotEmpty ? u.name : u.email),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: saving
-                          ? null
-                          : (value) {
-                              final next = users.firstWhere(
-                                (u) => u.id == value,
-                                orElse: () => users.first,
-                              );
-                              setDialogState(() => selectedUser = next);
-                            },
-                      decoration: const InputDecoration(
-                        labelText: 'User',
-                        border: OutlineInputBorder(),
+              content: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: SizedBox(
+                  width: double.maxFinite,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      DropdownButtonFormField<String>(
+                        initialValue: selectedUser.id,
+                        isExpanded: true,
+                        items: users
+                            .map(
+                              (u) => DropdownMenuItem(
+                                value: u.id,
+                                child: Text(
+                                  u.name.isNotEmpty ? u.name : u.email,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: saving
+                            ? null
+                            : (value) {
+                                final next = users.firstWhere(
+                                  (u) => u.id == value,
+                                  orElse: () => users.first,
+                                );
+                                setDialogState(() => selectedUser = next);
+                              },
+                        decoration: const InputDecoration(
+                          labelText: 'User',
+                          border: OutlineInputBorder(),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton(
+                      const SizedBox(height: 12),
+                      Builder(
+                        builder: (ctx) {
+                          final stack = MediaQuery.sizeOf(ctx).width < 360;
+                          final fromBtn = OutlinedButton(
                             onPressed: saving
                                 ? null
                                 : () => pickFromDate(setDialogState),
-                            child: Text('From: $fromLabel'),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: OutlinedButton(
+                            child: Text(
+                              'From: $fromLabel',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          );
+                          final toBtn = OutlinedButton(
                             onPressed: saving
                                 ? null
                                 : () => pickToDate(setDialogState),
-                            child: Text('To: $toLabel'),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: reasonController,
-                      enabled: !saving,
-                      decoration: const InputDecoration(
-                        labelText: 'Reason',
-                        border: OutlineInputBorder(),
+                            child: Text(
+                              'To: $toLabel',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          );
+                          if (stack) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                fromBtn,
+                                const SizedBox(height: 8),
+                                toBtn,
+                              ],
+                            );
+                          }
+                          return Row(
+                            children: [
+                              Expanded(child: fromBtn),
+                              const SizedBox(width: 10),
+                              Expanded(child: toBtn),
+                            ],
+                          );
+                        },
                       ),
-                      textInputAction: TextInputAction.done,
-                    ),
-                  ],
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: reasonController,
+                        enabled: !saving,
+                        decoration: const InputDecoration(
+                          labelText: 'Reason',
+                          border: OutlineInputBorder(),
+                        ),
+                        textInputAction: TextInputAction.done,
+                      ),
+                    ],
+                  ),
                 ),
               ),
               actions: [
@@ -563,67 +596,24 @@ class _MyAttendancePageState extends State<MyAttendancePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'My Attendance',
-                          style: TextStyle(
-                            fontSize: responsive.value(
-                              mobile: 22,
-                              tablet: 26,
-                              desktop: 28,
-                            ),
-                            fontWeight: FontWeight.w700,
-                            color: isDark
-                                ? AppTheme.darkForeground
-                                : AppTheme.lightForeground,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Your attendance history and admin-marked status.',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: isDark
-                                ? AppTheme.darkMutedForeground
-                                : AppTheme.lightMutedForeground,
-                          ),
-                        ),
-                      ],
+              ParityHeader(
+                title: 'My Attendance',
+                description: 'Your attendance history and admin-marked status.',
+                actions: [
+                  IconButton(
+                    tooltip: 'Refresh',
+                    onPressed: _loading ? null : () => _load(showToastOnError: true),
+                    icon: const Icon(LucideIcons.refreshCw, size: 18),
+                  ),
+                  if (isAdmin)
+                    MadButton(
+                      text: _leaveGranting ? 'Loading...' : 'Leave',
+                      icon: LucideIcons.calendarPlus,
+                      disabled: _leaveGranting,
+                      onPressed: _leaveGranting ? null : _openGrantLeaveDialog,
                     ),
-                  ),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
-                    children: [
-                      if (isAdmin)
-                        MadButton(
-                          text: _leaveGranting ? 'Loading...' : 'Leave',
-                          icon: LucideIcons.calendarPlus,
-                          disabled: _leaveGranting,
-                          onPressed: _leaveGranting
-                              ? null
-                              : _openGrantLeaveDialog,
-                        ),
-                      MadButton(
-                        text: _loading ? 'Loading...' : 'Refresh',
-                        icon: LucideIcons.refreshCw,
-                        disabled: _loading,
-                        variant: ButtonVariant.outline,
-                        onPressed: _loading
-                            ? null
-                            : () => _load(showToastOnError: true),
-                      ),
-                    ],
-                  ),
                 ],
               ),
-              const SizedBox(height: 16),
               FutureBuilder<String?>(
                 future: _leaveBannerFuture,
                 builder: (context, snapshot) {
@@ -680,67 +670,33 @@ class _MyAttendancePageState extends State<MyAttendancePage> {
                   );
                 },
               ),
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
+              ParityStatGrid(
                 children: [
-                  SizedBox(
-                    width: isMobile ? double.infinity : 220,
-                    height: 110,
-                    child: StatCard(
-                      title: 'Present',
-                      value: presentCount.toString(),
-                      icon: LucideIcons.badgeCheck,
-                      iconColor: const Color(0xFF16A34A),
-                      iconBackgroundColor:
-                          (isDark
-                                  ? const Color(0xFF065F46)
-                                  : const Color(0xFFDCFCE7))
-                              .withValues(alpha: isDark ? 0.35 : 1),
-                    ),
+                  ParityStat(
+                    label: 'Present',
+                    value: presentCount.toString(),
+                    icon: LucideIcons.badgeCheck,
+                    color: const Color(0xFF16A34A),
                   ),
-                  SizedBox(
-                    width: isMobile ? double.infinity : 220,
-                    height: 110,
-                    child: StatCard(
-                      title: 'Absent',
-                      value: absentCount.toString(),
-                      icon: LucideIcons.x,
-                      iconColor: const Color(0xFFDC2626),
-                      iconBackgroundColor:
-                          (isDark
-                                  ? const Color(0xFF7F1D1D)
-                                  : const Color(0xFFFEE2E2))
-                              .withValues(alpha: isDark ? 0.35 : 1),
-                    ),
+                  ParityStat(
+                    label: 'Absent',
+                    value: absentCount.toString(),
+                    icon: LucideIcons.x,
+                    color: const Color(0xFFDC2626),
                   ),
-                  SizedBox(
-                    width: isMobile ? double.infinity : 220,
-                    height: 110,
-                    child: StatCard(
-                      title: 'Leave',
-                      value: activeLeaveCount.toString(),
-                      icon: LucideIcons.calendarX2,
-                      iconColor: const Color(0xFFF59E0B),
-                      iconBackgroundColor:
-                          (isDark
-                                  ? const Color(0xFF78350F)
-                                  : const Color(0xFFFEF3C7))
-                              .withValues(alpha: isDark ? 0.35 : 1),
-                    ),
+                  ParityStat(
+                    label: 'Leave',
+                    value: activeLeaveCount.toString(),
+                    icon: LucideIcons.calendarX2,
+                    color: const Color(0xFFF59E0B),
                   ),
-                  SizedBox(
-                    width: isMobile ? double.infinity : 220,
-                    height: 110,
-                    child: StatCard(
-                      title: 'Total',
-                      value: _records.length.toString(),
-                      icon: LucideIcons.calendar,
-                    ),
+                  ParityStat(
+                    label: 'Total',
+                    value: _records.length.toString(),
+                    icon: LucideIcons.calendar,
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
               if (_error != null) ...[
                 MadCard(
                   child: Padding(
@@ -797,9 +753,60 @@ class _MyAttendancePageState extends State<MyAttendancePage> {
                   final projectId =
                       item['project_id']?.toString() ??
                       item['projectId']?.toString();
+                  final remark =
+                      item['remark']?.toString().trim() ??
+                      item['check_in_remark']?.toString().trim() ??
+                      '';
+                  String resolvedProject = '';
+                  if (projectId != null && projectId.trim().isNotEmpty) {
+                    final matched = context.appProject.projects.where((p) =>
+                        (p['id'] ?? p['project_id'])?.toString() ==
+                        projectId.trim());
+                    resolvedProject = matched.isNotEmpty
+                        ? (matched.first['name'] ??
+                                matched.first['project_name'] ??
+                                'Project $projectId')
+                            .toString()
+                        : 'Project $projectId';
+                  }
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 12),
                     child: MadCard(
+                      onTap: () {
+                        showDialog(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            title: Text(_formatDate(item)),
+                            content: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 420),
+                              child: SingleChildScrollView(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text('Status: $status'),
+                                    if (resolvedProject.isNotEmpty)
+                                      Text('Project: $resolvedProject'),
+                                    Text('Check In: ${_formatTime(checkInTime)}'),
+                                    if (checkOutTime != null)
+                                      Text('Check Out: ${_formatTime(checkOutTime)}'),
+                                    if (location != null && location.isNotEmpty)
+                                      Text('Location: $location'),
+                                    if (remark.isNotEmpty)
+                                      Text('Remark: $remark'),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.of(ctx).pop(),
+                                child: const Text('Close'),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
                       child: Padding(
                         padding: const EdgeInsets.all(16),
                         child: Column(
@@ -825,9 +832,8 @@ class _MyAttendancePageState extends State<MyAttendancePage> {
                                         [
                                           if (day != null && day.isNotEmpty)
                                             day,
-                                          if (projectId != null &&
-                                              projectId.trim().isNotEmpty)
-                                            'Project: $projectId',
+                                          if (resolvedProject.isNotEmpty)
+                                            resolvedProject,
                                         ].join(' • '),
                                         style: TextStyle(
                                           fontSize: 12,
@@ -939,12 +945,16 @@ class _MetaChip extends StatelessWidget {
         children: [
           Icon(icon, size: 14, color: fg),
           const SizedBox(width: 6),
-          Text(
-            '$label: $value',
-            style: TextStyle(
-              fontSize: 12,
-              color: fg,
-              fontWeight: FontWeight.w600,
+          Flexible(
+            child: Text(
+              '$label: $value',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                color: fg,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],

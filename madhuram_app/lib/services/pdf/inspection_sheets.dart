@@ -586,15 +586,28 @@ Future<SheetPdf> buildItrPdf(Map<String, dynamic> input) async {
   String v(Map m, List<String> keys, [List<String> own = const []]) =>
       pickFirst([for (final k in keys) m[k], for (final k in [...own, ...keys]) p[k]]);
 
+  final rawFormat = pickFirst([
+    input['format'],
+    input['client_format'],
+    p['format'],
+    p['client_format'],
+    p['template'],
+    info['client_employer'],
+  ]).toLowerCase();
+  final isRustomjee = rawFormat.contains('rust');
+  final brandTitle = isRustomjee ? 'RUSTOMJEE' : 'LODHA';
+  final partBBrand = isRustomjee ? 'Rustomjee' : 'Lodha';
+
   final d = SheetPdf();
   const x = 10.0, y0 = 12.0, w = 190.0;
   final frameH = d.pageHeight - y0 - 15;
   Future<void> chrome() async {
     d.lineWidth(0.6);
     d.rect(x, y0, w, frameH);
-    if (await d.header('lodha-itr-header.png', x + 1, y0 + 1, w - 2, h: 16.5) == null) {
+    if (isRustomjee ||
+        await d.header('lodha-itr-header.png', x + 1, y0 + 1, w - 2, h: 16.5) == null) {
       d.font('helvetica', 'bold', 14);
-      d.text('LODHA', x + 10, y0 + 12);
+      d.text(brandTitle, x + 10, y0 + 12);
     }
   }
 
@@ -834,7 +847,7 @@ Future<SheetPdf> buildItrPdf(Map<String, dynamic> input) async {
   d.cell(x, y, w, 6.5, '');
   d.font('helvetica', 'bold', 6.9);
   d.text('Contractor Manager/Engineer: Ready for', x + 2, y + 2.8);
-  d.text('Lodha inspection and/or testing on:', x + 2, y + 5.6);
+  d.text('$partBBrand inspection and/or testing on:', x + 2, y + 5.6);
   d.font('helvetica', 'normal', 6.8);
   d.text('Date: ${_date(con['ready_for_inspection_date'] ?? con['readyDate'])}', x + 72, y + 5.2);
   d.text('Time: ${_f(con, ['ready_for_inspection_time', 'readyTime'])}', x + 106, y + 5.2);
@@ -852,7 +865,7 @@ Future<SheetPdf> buildItrPdf(Map<String, dynamic> input) async {
   } else {
     y = partBY;
   }
-  d.cell(x, y, w, 6, 'Part B: Lodha/PMC', fill: beigeFill, style: 'bold', size: 8, border: 0.6);
+  d.cell(x, y, w, 6, 'Part B: $partBBrand/PMC', fill: beigeFill, style: 'bold', size: 8, border: 0.6);
   d.cell(x, y + 6, 24, 14, 'Comments :', style: 'bold', size: 7, valign: PdfVAlign.top);
   d.cell(x + 24, y + 6, w - 24, 14, pickFirst([pmc['comments'], p['comments']]), size: 6.7, valign: PdfVAlign.top);
   y += 20;

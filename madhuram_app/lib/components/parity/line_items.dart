@@ -270,29 +270,32 @@ class _BoqPickerState extends State<_BoqPicker> {
                 Text(t, style: TextStyle(fontSize: 12, color: context.mutedFg)),
             ]),
             const SizedBox(height: 8),
-            Row(children: [
-              SizedBox(
-                width: 90,
-                child: TextFormField(
-                  initialValue: _quantity[key] ?? '1',
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(labelText: 'Qty', isDense: true, border: OutlineInputBorder()),
-                  onChanged: (v) => _quantity[key] = v,
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                SizedBox(
+                  width: 90,
+                  child: TextFormField(
+                    initialValue: _quantity[key] ?? '1',
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(labelText: 'Qty', isDense: true, border: OutlineInputBorder()),
+                    onChanged: (v) => _quantity[key] = v,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              if (_added[key] != null) ParityPill('${qtyText(_added[key]!)} added', color: successColor),
-              const Spacer(),
-              FilledButton.icon(
-                onPressed: () {
-                  final qty = toNum(_quantity[key] ?? '1');
-                  widget.onAdd(item, qty < 0 ? 0 : qty);
-                  setState(() => _added[key] = qty);
-                },
-                icon: const Icon(LucideIcons.plus, size: 16),
-                label: const Text('Add'),
-              ),
-            ]),
+                if (_added[key] != null) ParityPill('${qtyText(_added[key]!)} added', color: successColor),
+                FilledButton.icon(
+                  onPressed: () {
+                    final qty = toNum(_quantity[key] ?? '1');
+                    widget.onAdd(item, qty < 0 ? 0 : qty);
+                    setState(() => _added[key] = qty);
+                  },
+                  icon: const Icon(LucideIcons.plus, size: 16),
+                  label: const Text('Add'),
+                ),
+              ],
+            ),
           ],
         ),
       );

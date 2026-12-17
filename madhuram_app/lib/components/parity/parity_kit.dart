@@ -194,40 +194,88 @@ class ParityHeader extends StatelessWidget {
         ],
       ],
     );
+    final iconButtonTheme = IconButtonThemeData(
+      style: IconButton.styleFrom(
+        fixedSize: const Size(44, 44),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        backgroundColor: context.cardBg,
+        foregroundColor: context.fg,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+          side: BorderSide(color: context.parityBorder),
+        ),
+      ),
+    );
+    final iconActions = actions.whereType<IconButton>().toList();
+    final primaryActions = actions.where((a) => a is! IconButton).toList();
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: actions.isEmpty
           ? titleWidget
-          : Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              runSpacing: 14,
-              spacing: 12,
-              children: [
-                titleWidget,
-                // Icon actions get the same outlined box as the web's buttons,
-                // so they line up with the page edge and the main button.
-                IconButtonTheme(
-                  data: IconButtonThemeData(
-                    style: IconButton.styleFrom(
-                      fixedSize: const Size(44, 44),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      backgroundColor: context.cardBg,
-                      foregroundColor: context.fg,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        side: BorderSide(color: context.parityBorder),
-                      ),
+          : LayoutBuilder(
+              builder: (context, constraints) {
+                if (constraints.maxWidth < 600) {
+                  return IconButtonTheme(
+                    data: iconButtonTheme,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(child: titleWidget),
+                            if (iconActions.isNotEmpty) ...[
+                              const SizedBox(width: 12),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: iconActions,
+                              ),
+                            ],
+                          ],
+                        ),
+                        if (primaryActions.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          if (primaryActions.length == 1)
+                            SizedBox(
+                              width: double.infinity,
+                              child: primaryActions.first,
+                            )
+                          else
+                            Wrap(
+                              spacing: 10,
+                              runSpacing: 10,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: primaryActions,
+                            ),
+                        ],
+                      ],
                     ),
+                  );
+                }
+                return IconButtonTheme(
+                  data: iconButtonTheme,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: titleWidget),
+                      const SizedBox(width: 16),
+                      Flexible(
+                        child: Align(
+                          alignment: Alignment.topRight,
+                          child: Wrap(
+                            spacing: 10,
+                            runSpacing: 10,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            alignment: WrapAlignment.end,
+                            children: actions,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  child: Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: actions,
-                  ),
-                ),
-              ],
+                );
+              },
             ),
     );
   }
@@ -666,6 +714,7 @@ Future<T?> showParitySheet<T>(
                 ),
                 ...?actions?.call(ctx),
                 IconButton(
+                  tooltip: 'Close',
                   icon: const Icon(LucideIcons.x, size: 20),
                   onPressed: () => Navigator.of(ctx).pop(),
                 ),

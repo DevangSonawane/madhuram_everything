@@ -305,9 +305,10 @@ class _VendorPriceListViewPageState extends State<VendorPriceListViewPage> {
       final unit = _inferUnit(row);
       final value = _sizeValueForUnit(row, unit);
 
-      return SizedBox(
-        width: 300,
-        child: Column(
+      return LayoutBuilder(
+        builder: (context, constraints) => SizedBox(
+          width: constraints.maxWidth < 310 ? constraints.maxWidth : 300,
+          child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
@@ -362,6 +363,7 @@ class _VendorPriceListViewPageState extends State<VendorPriceListViewPage> {
               ],
             ),
           ],
+        ),
         ),
       );
     }
@@ -505,13 +507,17 @@ class _VendorPriceListViewPageState extends State<VendorPriceListViewPage> {
                         children: [
                           Row(
                             children: [
-                              Text(
-                                'Manual Item Entry',
-                                style: AppTheme.display(
-                                  size: 18,
+                              Expanded(
+                                child: Text(
+                                  'Manual Item Entry',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTheme.display(
+                                    size: 18,
+                                  ),
                                 ),
                               ),
-                              const Spacer(),
+                              const SizedBox(width: 8),
                               MadButton(
                                 text: 'Add Item',
                                 icon: LucideIcons.plus,

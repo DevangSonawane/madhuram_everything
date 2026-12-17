@@ -311,10 +311,18 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     };
   }
 
+  dynamic _statEntry(Map<String, dynamic> stats, List<String> keys) {
+    for (final k in keys) {
+      if (stats.containsKey(k) && stats[k] != null) return stats[k];
+    }
+    return null;
+  }
+
   List<Map<String, dynamic>> _buildChartData(Map<String, dynamic> stats) {
+    final poStat = _statEntry(stats, const ['pos', 'purchase_orders', 'purchase_order', 'purchaseorders', 'po']);
     return [
       {'name': 'Vendors', 'total': _metricTotal(stats['vendors'])},
-      {'name': 'POs', 'total': _metricTotal(stats['pos'])},
+      {'name': 'POs', 'total': _metricTotal(poStat)},
       {'name': 'Samples', 'total': _metricTotal(stats['samples'])},
       {'name': 'MIRs', 'total': _metricTotal(stats['mirs'])},
       {'name': 'ITRs', 'total': _metricTotal(stats['itrs'])},
@@ -324,9 +332,12 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
   int _metricTotal(dynamic value) {
     if (value is num) return value.toInt();
     if (value is Map) {
-      final total = value['total'];
-      if (total is num) return total.toInt();
-      if (total != null) return int.tryParse(total.toString()) ?? 0;
+      for (final k in const ['total', 'count', 'value']) {
+        final raw = value[k];
+        if (raw is num) return raw.toInt();
+        final parsed = int.tryParse(raw?.toString() ?? '');
+        if (parsed != null) return parsed;
+      }
     }
     return int.tryParse(value?.toString() ?? '') ?? 0;
   }
@@ -576,6 +587,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     final canViewAttendance = hasPageAccess(user, '/attendance');
 
     final stats = _stats;
+    final poStat = _statEntry(stats, const ['pos', 'purchase_orders', 'purchase_order', 'purchaseorders', 'po']);
     final cardData = [
       {
         'title': 'Vendors',
@@ -586,10 +598,10 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
       },
       {
         'title': 'Purchase Orders',
-        'value': _metricTotal(stats['pos']).toString(),
+        'value': _metricTotal(poStat).toString(),
         'icon': LucideIcons.shoppingCart,
         'iconColor': AppTheme.brand600,
-        'delta': _metricLast30(stats['pos']),
+        'delta': _metricLast30(poStat),
       },
       {
         'title': 'Samples',
@@ -809,16 +821,18 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                   onPressed: refresh,
                 ),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: PermissionGate(allowed: canCreate(context.appAuth.user, 'purchase_request'), child: MadButton(
-                  text: 'New Request',
-                  icon: LucideIcons.plus,
-                  size: ButtonSize.sm,
-                  onPressed: () =>
-                      context.appPush('/purchase-requests'),
-                )),
-              ),
+              if (canCreate(context.appAuth.user, 'purchase_request')) ...[
+                const SizedBox(width: 8),
+                Expanded(
+                  child: MadButton(
+                    text: 'New Request',
+                    icon: LucideIcons.plus,
+                    size: ButtonSize.sm,
+                    onPressed: () =>
+                        context.appPush('/purchase-requests'),
+                  ),
+                ),
+              ],
             ],
           ),
         ],

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -375,6 +377,22 @@ class AppHeader extends StatelessWidget {
               await signOut(context);
             } else if (value == 'profile' || value == 'settings') {
               context.appPush('/profile');
+            } else if (value == 'support') {
+              showDialog(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  title: const Text('Support & Workspace Help'),
+                  content: const Text(
+                    'Need help with permissions, projects, or sync? Contact your workspace administrator or check your Profile settings.',
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      child: const Text('Close'),
+                    ),
+                  ],
+                ),
+              );
             }
           },
         );
@@ -400,37 +418,50 @@ class AppHeader extends StatelessWidget {
             final notifState = ref.watch(notificationSessionProvider);
             final notifications = notifState.notifications;
 
-            return Container(
-              height: responsive.isMobile ? responsive.screenHeight * 0.7 : 420,
-              padding: EdgeInsets.all(
-                responsive.value(mobile: 16, tablet: 20, desktop: 24),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Notifications',
-                        style: TextStyle(
-                          fontSize: responsive.value(
-                            mobile: 16,
-                            tablet: 17,
-                            desktop: 18,
+            final maxSheetH = math.min(
+              responsive.isMobile ? responsive.screenHeight * 0.72 : 420.0,
+              MediaQuery.sizeOf(ctx).height * 0.82,
+            );
+            return ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: maxSheetH),
+              child: Padding(
+                padding: EdgeInsets.all(
+                  responsive.value(mobile: 16, tablet: 20, desktop: 24),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Notifications',
+                            style: TextStyle(
+                              fontSize: responsive.value(
+                                mobile: 16,
+                                tablet: 17,
+                                desktop: 18,
+                              ),
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                          fontWeight: FontWeight.w600,
                         ),
-                      ),
-                      TextButton(
-                        onPressed: () async {
-                          await NotificationService.instance.markAllAsRead();
-                        },
-                        child: const Text('Mark all read'),
-                      ),
-                    ],
-                  ),
+                        TextButton(
+                          onPressed: () {
+                            Navigator.of(ctx).pop();
+                            context.appGo('/notifications');
+                          },
+                          child: const Text('View all'),
+                        ),
+                        TextButton(
+                          onPressed: () async {
+                            await NotificationService.instance.markAllAsRead();
+                          },
+                          child: const Text('Mark all read'),
+                        ),
+                      ],
+                    ),
                   const SizedBox(height: 8),
                   Expanded(
                     child: notifications.isEmpty
@@ -509,20 +540,27 @@ class AppHeader extends StatelessWidget {
                                 trailing: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Text(
-                                      n.time,
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: isDark
-                                            ? AppTheme.darkMutedForeground
-                                            : AppTheme.lightMutedForeground,
+                                    ConstrainedBox(
+                                      constraints: const BoxConstraints(maxWidth: 72),
+                                      child: Text(
+                                        n.time,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: isDark
+                                              ? AppTheme.darkMutedForeground
+                                              : AppTheme.lightMutedForeground,
+                                        ),
                                       ),
                                     ),
                                     IconButton(
                                       icon: const Icon(Icons.close, size: 16),
-                              onPressed: () => NotificationService
-                                  .instance
-                                  .deleteNotification(n.id),
+                                      constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+                                      padding: EdgeInsets.zero,
+                                      onPressed: () => NotificationService
+                                          .instance
+                                          .deleteNotification(n.id),
                                     ),
                                   ],
                                 ),
@@ -535,6 +573,7 @@ class AppHeader extends StatelessWidget {
                           ),
                   ),
                 ],
+              ),
               ),
             );
           },

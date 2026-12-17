@@ -7,6 +7,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../components/layout/main_layout.dart';
 import '../components/parity/parity_kit.dart';
 import '../services/api_client.dart';
+import '../theme/app_theme.dart';
 import '../utils/riverpod_context.dart';
 
 class _CatalogFunction {
@@ -142,7 +143,7 @@ class _AccessControlPageState extends State<AccessControlPage> {
         _users = extractList(result['data'], ['users'])
           ..sort((a, b) => _userName(a).toLowerCase().compareTo(_userName(b).toLowerCase()));
         if (_selectedUserId.isEmpty && _users.isNotEmpty) {
-          final me = pickFirst([context.appAuth.user?['id']]);
+          final me = pickFirst([context.appAuth.user?['id'], context.appAuth.user?['user_id']]);
           final mine = _users.where((u) => _userId(u) == me).firstOrNull;
           _selectedUserId = _userId(mine ?? _users.first);
         }
@@ -348,6 +349,29 @@ class _AccessControlPageState extends State<AccessControlPage> {
                   },
           ),
           const SizedBox(height: 12),
+          if (selectedUser != null)
+            ParityCard(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(_userName(selectedUser),
+                            style: TextStyle(fontWeight: FontWeight.w700, color: context.fg)),
+                        if (pickFirst([selectedUser['email']]).isNotEmpty)
+                          Text(pickFirst([selectedUser['email']]),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 12, color: context.mutedFg)),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  ParityPill(_userRole(selectedUser), color: AppTheme.primaryColor),
+                ],
+              ),
+            ),
           ParityStatGrid(children: [
             ParityStat(label: 'Pages Enabled', value: '$enabledPages / ${_catalog.length}', icon: LucideIcons.layoutGrid),
             ParityStat(
